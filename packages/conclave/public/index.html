@@ -17,6 +17,7 @@
     <div class="nav-links nav-links-desktop">
       <a href="/" class="active">Chat</a>
       <a href="/about">About</a>
+      <a href="/dont-trust-verify">Don't Trust. Verify.</a>
       <a href="/privacy">Privacy</a>
     </div>
     <button type="button" id="menuBtn" class="icon-btn nav-menu-btn" aria-haspopup="dialog" aria-controls="appMenu" aria-label="Open menu" hidden>
@@ -83,6 +84,8 @@
       <button type="button" id="invitationBtn" class="menu-action">Invitation</button>
       <a class="menu-link" id="dashboardLink" href="/dashboard">Dashboard-dev</a>
       <a class="menu-link" href="/about">About</a>
+      <a class="menu-link" href="/dont-trust-verify">Don't Trust. Verify.</a>
+      <a class="menu-link" href="/verify.html">Receipt checker</a>
       <a class="menu-link" href="/privacy">Privacy</a>
       <div class="history-controls">
         <label class="toggle"><input type="checkbox" id="neverSuggestSearch" /> Never suggest web search</label>
@@ -104,8 +107,8 @@
       <div class="feature-grid">
         <article>
           <span>01</span>
-          <h3>Private by default</h3>
-          <p>Your normal chat runs through Chutes confidential TEE models. Conclave does not store your prompts or replies on the server.</p>
+          <h3>Two honest privacy modes</h3>
+          <p>TEE mode is trust-minimized but Conclave can transiently see plaintext. Verified E2EE encrypts in your browser and gives you a receipt.</p>
         </article>
         <article>
           <span>02</span>
@@ -120,7 +123,7 @@
         <article>
           <span>04</span>
           <h3>Honest controls</h3>
-          <p>The model picker adapts to the mode you choose, and each answer shows a compact footer for the privacy and transport path used.</p>
+          <p>The model picker adapts to the mode you choose, and each answer shows the privacy path that actually happened.</p>
         </article>
       </div>
     </div>

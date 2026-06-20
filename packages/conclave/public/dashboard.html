@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Chutes telemetry — Tao Conclave ops</title>
+  <link rel="stylesheet" href="/site.css" />
+  <style>
+    :root {
+      --bg: #f7f7f4; --panel: #fff; --ink: #172033; --muted: #687083;
+      --line: #e7e7e2; --ok: #116b3a; --bad: #9d2c2c; --warn: #8a5a00;
+      --accent: #2b5fd6; --pill: #eef0ea;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: var(--bg); color: var(--ink); }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    header h1 { margin: 0 0 .15rem; font-size: 1.6rem; }
+    .sub { color: var(--muted); margin: 0; font-size: .95rem; }
+    .meta { color: var(--muted); font-size: .82rem; margin-top: .5rem; }
+    .banner { border-radius: 12px; padding: 1rem 1.2rem; margin: 1.25rem 0; font-weight: 600; }
+    .banner.tripped { background: #eef4ee; border: 1px solid #cfe2d3; color: var(--ok); }
+    .banner.calm { background: #eef2fa; border: 1px solid #c5d4ef; color: #1e3a6e; font-weight: 500; }
+    .sum-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1rem; margin-bottom: 0.65rem; }
+    .sum-score { font-size: 1.05rem; font-weight: 700; }
+    .sum-win { font-size: 0.82rem; font-weight: 500; color: var(--muted); }
+    .banner.tripped .sum-win { color: #3d6b4a; }
+    .sum-metrics { list-style: none; margin: 0; padding: 0; font-size: 0.92rem; font-weight: 500; line-height: 1.55; }
+    .sum-metrics li { padding: 0.35rem 0; border-top: 1px solid rgba(0,0,0,.06); }
+    .sum-metrics li:first-child { border-top: none; padding-top: 0; }
+    .sum-metrics strong { display: inline-block; min-width: 4.5rem; font-weight: 600; }
+    .sum-metrics .models { display: block; margin: 0.2rem 0 0 4.5rem; font-size: 0.82rem; font-weight: 400; color: var(--muted); }
+    h2 { font-size: 1.05rem; margin: 2rem 0 .5rem; }
+    h2 .h2note { font-weight: 400; color: var(--muted); font-size: .82rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .8rem; margin-top: .5rem; }
+    .cards { display: flex; gap: .8rem; flex-wrap: wrap; margin-top: .5rem; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem; min-width: 150px; }
+    .card .k { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+    .card .v { font-size: 1.3rem; font-weight: 700; margin-top: .15rem; }
+    .trig { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem; }
+    .trig .state { font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+    .trig.on .state { color: var(--ok); }
+    .trig.off .state { color: var(--muted); }
+    .trig .label { font-weight: 600; margin: .25rem 0; }
+    .trig .detail { color: var(--muted); font-size: .85rem; }
+    .tablewrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-top: .5rem; }
+    th, td { text-align: left; padding: .55rem .7rem; border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: top; white-space: nowrap; }
+    th { background: var(--pill); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: #50586a; }
+    tr:last-child td { border-bottom: none; }
+    .ok { color: var(--ok); font-weight: 700; }
+    .bad { color: var(--bad); font-weight: 700; }
+    .muted { color: var(--muted); }
+    .pill { display: inline-block; padding: .12rem .45rem; border-radius: 999px; background: var(--pill); font-size: 12px; }
+    .pill.pass { background: #e8f4ec; color: var(--ok); }
+    .pill.partial { background: #fff4d8; color: var(--warn); }
+    .pill.fail { background: #fbeaea; color: var(--bad); }
+    .pill.unknown { background: var(--pill); color: var(--muted); }
+    .slots { display: flex; flex-wrap: wrap; gap: .22rem; }
+    .slot { display: inline-block; padding: .12rem .45rem; border-radius: 999px; background: var(--pill); font-size: 12px; color: #354050; }
+    .slot.earned { background: #e8f4ec; color: var(--ok); font-weight: 650; }
+    .gate-detail { white-space: normal; color: var(--muted); font-size: 12px; line-height: 1.35; max-width: 340px; }
+    .fail { display: inline-block; padding: .05rem .4rem; border-radius: 6px; background: #fbeaea; color: var(--bad); font-size: 11.5px; margin: 1px 2px 1px 0; }
+    .note { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; padding: .8rem 1rem; margin-top: .6rem; font-size: .9rem; }
+    .canary { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; margin-top: .7rem; }
+    .canary .q { font-weight: 600; }
+    .canary .expect { color: var(--muted); font-size: .85rem; margin: .2rem 0 .6rem; }
+    .resp { border-top: 1px solid var(--line); padding: .5rem 0; font-size: 13px; }
+    .resp .who { font-weight: 600; }
+    .resp .txt { color: #2a3346; white-space: pre-wrap; margin-top: .15rem; }
+    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: .8rem; margin-top: .5rem; }
+    .chart { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .7rem .85rem; }
+    .ct { font-size: 12.5px; font-weight: 600; color: #3a4252; margin-bottom: .2rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+    .ct .lg { font-weight: 400; color: var(--muted); font-size: 11.5px; display: inline-flex; align-items: center; gap: .25rem; }
+    .ct .lg i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+    .spark { width: 100%; height: 130px; display: block; }
+    .spark .ax { fill: var(--muted); font-size: 9px; }
+    .spark .grid { stroke: var(--line); stroke-width: .5; }
+    .empty { background: var(--panel); border: 1px dashed var(--line); border-radius: 12px; padding: 2rem; text-align: center; color: var(--muted); }
+    footer { margin-top: 2.5rem; color: var(--muted); font-size: .8rem; line-height: 1.5; }
+    code { background: #ececea; padding: .05rem .3rem; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <nav class="site-nav">
+    <a class="brand" href="/">Tao Conclave</a>
+    <div class="nav-links">
+      <a href="/">Chat</a>
+      <a href="/dashboard" class="active">Ops</a>
+      <a href="/about">About</a>
+      <a href="/dont-trust-verify">Don't Trust. Verify.</a>
+      <a href="/privacy">Privacy</a>
+    </div>
+  </nav>
+  <div class="wrap">
+    <header>
+      <h1>Chutes telemetry</h1>
+      <p class="sub">Engineering dashboard: automated benchmarks against plain TEE and E2E (latency, reliability, failure taxonomy, quality canary). Single VPS probe · useful for private routing decisions, not an independent public benchmark · no user chat content.</p>
+      <p class="meta" id="meta">Loading…</p>
+    </header>
+    <div id="content"></div>
+    <footer id="foot"></footer>
+  </div>
+
+  <script>
+    const fmtMs = (ms) => ms == null ? "—" : ms < 1000 ? Math.round(ms) + "ms" : (ms / 1000).toFixed(1) + "s";
+    const pct = (x) => Math.round((x ?? 0) * 100) + "%";
+    const pctMaybe = (x) => x == null ? "—" : pct(x);
+    const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const when = (iso) => iso ? new Date(iso).toLocaleString() : "never";
+    const usd = (x) => x == null ? "—" : "$" + Number(x).toFixed(x < 0.01 ? 5 : 4);
+    const failChips = (f) => {
+      const e = Object.entries(f || {}).sort((a, b) => b[1] - a[1]);
+      return e.length ? e.map(([k, n]) => `<span class="fail">${esc(k)}×${n}</span>`).join("") : "<span class='muted'>none</span>";
+    };
+
+    const TRIGGER_META = {
+      e2e_reliable: {
+        label: "E2E reliability",
+        blurb: "≥3 distinct models at ≥90% success, ≥9 samples each (≈3 runs at 8h cadence).",
+      },
+      latency_under_target: {
+        label: "Plain-TEE latency (median p50)",
+        blurb: "Median of per-model plain-TEE p50s &lt; 5000 ms across the watched lineup.",
+      },
+    };
+
+    const shortModel = (id) => {
+      const base = String(id).split("/").pop() ?? id;
+      return base.replace(/-TEE$/i, "").replace(/-/g, " ");
+    };
+
+    function parseE2e(detail) {
+      if (!detail) return null;
+      const m = detail.match(/(\d+)\/(\d+) models/);
+      const inside = detail.match(/\(([^)]+)\)\s*$/);
+      const models = inside ? inside[1].split(/,\s*/).map(shortModel) : [];
+      return { hit: m ? +m[1] : null, need: m ? +m[2] : null, models };
+    }
+
+    function parseLatency(detail) {
+      if (!detail) return null;
+      return {
+        p50: detail.match(/median plain p50 = ([^ ]+)/)?.[1],
+        target: detail.match(/target ([^);]+)/)?.[1],
+        p99: detail.match(/worst p99 = ([^.;]+)/)?.[1],
+        models: detail.match(/across (\d+) model/)?.[1],
+      };
+    }
+
+    function summaryBanner(t) {
+      if (!t?.triggers?.length) return `<div class="banner calm">No evaluation data yet.</div>`;
+      const pass = t.triggers.filter((x) => x.tripped).length;
+      const total = t.triggers.length;
+      const allPass = pass === total;
+      const e2e = parseE2e(t.triggers.find((x) => x.id === "e2e_reliable")?.detail);
+      const lat = parseLatency(t.triggers.find((x) => x.id === "latency_under_target")?.detail);
+      const win = t.windowRuns ? `trailing ${t.windowRuns} runs · 8h cadence` : "latest window";
+
+      let e2eLine = "—";
+      if (e2e?.hit != null) {
+        e2eLine = `${e2e.hit} of ${e2e.need} models ≥90% success`;
+        if (e2e.models.length) {
+          e2eLine += `<span class="models">${esc(e2e.models.join(" · "))}</span>`;
+        }
+      }
+      let latLine = "—";
+      if (lat?.p50) {
+        latLine = `median p50 ${esc(lat.p50)}`;
+        if (lat.p99) latLine += ` · tail p99 ${esc(lat.p99)}`;
+        if (lat.target) latLine += ` <span class="muted">(target ${esc(lat.target)})</span>`;
+      }
+
+      return `<div class="banner ${allPass ? "tripped" : "calm"}">
+        <div class="sum-head">
+          <span class="sum-score">${pass}/${total} checks pass</span>
+          <span class="sum-win">${esc(win)}</span>
+        </div>
+        <ul class="sum-metrics">
+          <li><strong>E2E</strong> ${e2eLine}</li>
+          <li><strong>Latency</strong> ${latLine}</li>
+        </ul>
+      </div>`;
+    }
+
+    function triggersBlock(t) {
+      if (!t || !t.triggers) return "";
+      const banner = summaryBanner(t);
+      const cards = t.triggers.map((tr) => {
+        const meta = TRIGGER_META[tr.id] || { label: tr.label, blurb: "" };
+        return `
+        <div class="trig ${tr.tripped ? "on" : "off"}">
+          <div class="state">${tr.tripped ? "PASS" : "FAIL"}</div>
+          <div class="label">${esc(meta.label)}</div>
+          ${meta.blurb ? `<div class="detail" style="margin-bottom:.35rem">${meta.blurb}</div>` : ""}
+          <div class="detail">${esc(tr.detail)}</div>
+        </div>`;
+      }).join("");
+      const win = t.windowRuns ? ` · trailing window: ${t.windowRuns} runs @ 8h` : "";
+      return `${banner}<h2>Readiness checks</h2><p class="meta" style="margin:-0.25rem 0 0.75rem">Pre-defined thresholds useful for a Chutes-backed chat workload. Evaluated ${when(t.evaluatedAt)}${win}.</p><div class="grid">${cards}</div>`;
+    }
+
+    function statCards(latency, concurrency) {
+      const cost = latency?.totalCostUsd;
+      const dist = latency?.failureDist || {};
+      return `<div class="cards">
+        <div class="card"><div class="k">Latency records</div><div class="v">${latency?.records ?? 0}</div></div>
+        <div class="card"><div class="k">Spend (all runs)</div><div class="v">${usd(cost)}</div></div>
+        <div class="card"><div class="k">Failure mix</div><div class="v" style="font-size:.95rem;font-weight:500">${failChips(dist)}</div></div>
+      </div>`;
+    }
+
+    function svgChart(timeline, series, opts) {
+      const W = 360, H = 130, pad = { l: 30, r: 12, t: 12, b: 18 };
+      const n = timeline.length;
+      const xAt = (i) => n <= 1 ? (W + pad.l - pad.r) / 2 : pad.l + i * (W - pad.l - pad.r) / (n - 1);
+      const get = (p, key) => { const v = opts.scale ? opts.scale(p[key]) : p[key]; return v == null || !isFinite(v) ? null : v; };
+      const vals = [];
+      series.forEach((s) => timeline.forEach((p) => { const v = get(p, s.key); if (v != null) vals.push(v); }));
+      if (!vals.length) return "";
+      let lo = Math.min(...vals, opts.min != null ? opts.min : Infinity);
+      let hi = Math.max(...vals, opts.max != null ? opts.max : -Infinity);
+      if (lo === hi) hi = lo + 1;
+      const yAt = (v) => pad.t + (H - pad.t - pad.b) * (1 - (v - lo) / (hi - lo));
+      const lines = series.map((s) => {
+        const pts = timeline.map((p, i) => { const v = get(p, s.key); return v == null ? null : [xAt(i), yAt(v)]; }).filter(Boolean);
+        if (!pts.length) return "";
+        const d = pts.map((pt, i) => (i ? "L" : "M") + pt[0].toFixed(1) + " " + pt[1].toFixed(1)).join(" ");
+        const last = pts[pts.length - 1];
+        const dot = `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2.6" fill="${s.color}" />`;
+        return (pts.length > 1 ? `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" />` : "") + dot;
+      }).join("");
+      const grid = `<line class="grid" x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" /><line class="grid" x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" />`;
+      const yLabels = `<text class="ax" x="2" y="${pad.t + 4}">${opts.fmt(hi)}</text><text class="ax" x="2" y="${H - pad.b}">${opts.fmt(lo)}</text>`;
+      const xLabels = `<text class="ax" x="${pad.l}" y="${H - 4}">${when(timeline[0].ts).split(",")[0]}</text>` +
+        (n > 1 ? `<text class="ax" x="${W - pad.r}" y="${H - 4}" text-anchor="end">${when(timeline[n - 1].ts).split(",")[0]}</text>` : "");
+      const legend = series.map((s) => `<span class="lg"><i style="background:${s.color}"></i>${s.label}</span>`).join("");
+      return `<div class="chart"><div class="ct">${opts.title}${legend}</div>
+        <svg class="spark" viewBox="0 0 ${W} ${H}">${grid}${yLabels}${xLabels}${lines}</svg></div>`;
+    }
+
+    function timelineBlock(s) {
+      const tl = s && s.timeline;
+      if (!tl || !tl.length) return "";
+      const charts = [
+        svgChart(tl, [
+          { key: "plainP50Ms", label: "plain p50", color: "#2b5fd6" },
+          { key: "plainP99Ms", label: "plain p99", color: "#9d2c2c" },
+          { key: "e2eeP50Ms", label: "e2ee p50", color: "#116b3a" },
+        ], { title: "Latency", min: 0, scale: (v) => v == null ? null : v / 1000, fmt: (v) => v.toFixed(1) + "s" }),
+        svgChart(tl, [
+          { key: "plainSuccess", label: "plain", color: "#2b5fd6" },
+          { key: "e2eeSuccess", label: "e2ee", color: "#116b3a" },
+        ], { title: "Success rate", min: 0, max: 100, scale: (v) => v == null ? null : v * 100, fmt: (v) => Math.round(v) + "%" }),
+        svgChart(tl, [
+          { key: "ttftP50Ms", label: "plain TTFT p50", color: "#8a5a00" },
+        ], { title: "Time to first token", min: 0, scale: (v) => v == null ? null : v / 1000, fmt: (v) => v.toFixed(1) + "s" }),
+        svgChart(tl, [
+          { key: "costUsd", label: "$/run", color: "#5b3da8" },
+        ], { title: "Cost per run", min: 0, fmt: (v) => "$" + v.toFixed(4) }),
+      ].join("");
+      const hint = tl.length < 3 ? ` <span class="h2note">— ${tl.length} run(s) so far; trends fill in as the 8-hourly sensor accumulates</span>` : "";
+      return `<h2>Performance over time${hint}</h2><div class="charts">${charts}</div>`;
+    }
+
+    function latencyTable(s) {
+      if (!s || !s.byModel || !s.byModel.length) return "";
+      const rows = [...s.byModel].sort((a, b) => (a.model + a.transport).localeCompare(b.model + b.transport));
+      const cell = (p) => p && p.count ? `<td>${fmtMs(p.p50)}</td><td>${fmtMs(p.p95)}</td><td class="${(p.p99 ?? 0) > 15000 ? "bad" : ""}">${fmtMs(p.p99)}</td>` : `<td>—</td><td>—</td><td>—</td>`;
+      return `<h2>Single-call latency &amp; reliability <span class="h2note">— cumulative all-time; tail p99 drives UX outliers</span></h2>
+        <div class="tablewrap"><table>
+          <thead><tr>
+            <th>Model</th><th>Transport</th><th>Success</th>
+            <th>p50</th><th>p95</th><th>p99</th>
+            <th>TTFT</th><th>E2E handshake</th><th>$/call</th><th>Last issue</th>
+          </tr></thead>
+          <tbody>${rows.map((r) => `
+            <tr>
+              <td>${esc(r.model)}</td>
+              <td><span class="pill">${esc(r.transport)}</span></td>
+              <td class="${r.successRate >= .95 ? "ok" : "bad"}">${pct(r.successRate)} <span class="muted">(${r.samples})</span></td>
+              ${cell(r.total)}
+              <td>${r.ttft && r.ttft.count ? fmtMs(r.ttft.p50) : "—"}</td>
+              <td>${r.transport === "e2ee" && r.instanceFetch && r.instanceFetch.count ? fmtMs(r.instanceFetch.p50) : "—"}</td>
+              <td class="muted">${usd(r.costUsdPerCall)}</td>
+              <td>${r.lastFailureClass ? `<span class="fail">${esc(r.lastFailureClass)}</span>` : "<span class='ok'>ok</span>"}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table></div>`;
+    }
+
+    function capabilityPill(state) {
+      const status = state?.status || "unknown";
+      return `<span class="pill ${esc(status)}">${esc(status)}</span>`;
+    }
+
+    function capabilitySlots(slots) {
+      const earned = new Set(slots || []);
+      const all = [
+        ["fast", "Fast"],
+        ["deeper", "Deeper"],
+        ["search", "Search-ready"],
+        ["consensus", "Room"],
+      ];
+      return `<div class="slots">${all.map(([id, label]) =>
+        `<span class="slot ${earned.has(id) ? "earned" : ""}">${esc(label)}</span>`
+      ).join("")}</div>`;
+    }
+
+    function capabilitiesTable(records, config) {
+      if (!records || !records.length) return "";
+      const currentIds = new Set((config?.roomModels || []).map((m) => m.id));
+      const currentLabels = new Map((config?.roomModels || []).map((m) => [m.id, m.label]));
+      const filtered = currentIds.size ? records.filter((r) => currentIds.has(r.model)) : records;
+      const rows = [...filtered].sort((a, b) => {
+        const score = (r) => (r.slots?.includes("fast") ? 0 : r.slots?.includes("deeper") ? 1 : 2);
+        return score(a) - score(b) || a.model.localeCompare(b.model);
+      });
+      const detail = (state) => `<div class="gate-detail">${esc(state?.detail || "No gate detail recorded.")}</div>`;
+      return `<h2>Product capability gates <span class="h2note">— what the picker is allowed to claim from measured records</span></h2>
+        <p class="meta" style="margin:-0.25rem 0 0.75rem">Current picker room only. Slots are earned from benchmark output. Missing data stays unknown; browser verification remains false until client attestation is implemented.</p>
+        <div class="tablewrap"><table>
+          <thead><tr>
+            <th>Model</th><th>Earned slots</th><th>Private chat</th><th>Fast chat</th><th>Deeper</th><th>Search calibration</th><th>Research quality</th><th>Plain TEE</th><th>E2EE beta</th><th>Browser verified</th>
+          </tr></thead>
+          <tbody>${rows.map((r) => `
+            <tr>
+              <td>${esc(currentLabels.get(r.model) || shortModel(r.model))}<div class="muted">${esc(r.model)}</div></td>
+              <td>${capabilitySlots(r.slots)}</td>
+              <td>${capabilityPill(r.privateChat)}${detail(r.privateChat)}</td>
+              <td>${capabilityPill(r.fastChat)}${detail(r.fastChat)}</td>
+              <td>${capabilityPill(r.deeperReasoning)}${detail(r.deeperReasoning)}</td>
+              <td>${capabilityPill(r.searchCalibration)}${detail(r.searchCalibration)}</td>
+              <td>${capabilityPill(r.searchQuality)}${detail(r.searchQuality)}</td>
+              <td>${capabilityPill(r.plainTee)}<div class="gate-detail">p50 ${fmtMs(r.plainTee?.p50Ms)} · p95 ${fmtMs(r.plainTee?.p95Ms)} · success ${pctMaybe(r.plainTee?.successRate)}</div></td>
+              <td>${capabilityPill(r.e2ee)}<div class="gate-detail">p50 ${fmtMs(r.e2ee?.p50Ms)} · p95 ${fmtMs(r.e2ee?.p95Ms)} · success ${pctMaybe(r.e2ee?.successRate)}</div></td>
+              <td><span class="pill ${r.browserVerified ? "pass" : "unknown"}">${r.browserVerified ? "verified" : "not verified"}</span></td>
+            </tr>`).join("")}
+          </tbody>
+        </table></div>`;
+    }
+
+    function concurrencyTable(s) {
+      if (!s || !s.rows || !s.rows.length) return "";
+      const rows = [...s.rows].sort((a, b) => (a.scenario + a.transport + a.concurrency).localeCompare(b.scenario + b.transport + b.concurrency));
+      return `<h2>Concurrency &amp; consensus batches</h2>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Scenario</th><th>Transport</th><th>Parallel</th><th>Success</th><th>p50</th><th>p95</th><th>p99</th><th>$/batch</th><th>Failures</th></tr></thead>
+          <tbody>${rows.map((r) => `
+            <tr>
+              <td>${esc(r.scenario)}<div class="muted">${esc(r.models)}</div></td>
+              <td><span class="pill">${esc(r.transport)}</span></td>
+              <td>${r.concurrency}</td>
+              <td class="${r.successRate >= .95 ? "ok" : "bad"}">${pct(r.successRate)} <span class="muted">(${r.samples})</span></td>
+              <td>${fmtMs(r.total?.p50)}</td>
+              <td>${fmtMs(r.total?.p95)}</td>
+              <td>${fmtMs(r.total?.p99)}</td>
+              <td class="muted">${usd(r.costUsdPerBatch)}</td>
+              <td>${failChips(r.failures)}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table></div>`;
+    }
+
+    function canaryBlock(c) {
+      if (!c || !c.canaries || !c.canaries.length) return "";
+      const blocks = c.canaries.map((cn) => {
+        const resp = (cn.responses || []).map((r) => `
+          <div class="resp">
+            <span class="who ${r.ok ? "ok" : "bad"}">${esc(r.model)}</span>
+            <span class="muted"> · ${fmtMs(r.totalMs)} · ${when(r.ts)}</span>
+            <div class="txt">${esc(r.text) || "<span class='muted'>(no answer)</span>"}</div>
+          </div>`).join("");
+        return `<div class="canary">
+          <div class="q">${esc(cn.question)}</div>
+          <div class="expect">Known-good: ${esc(cn.expect)}</div>
+          ${resp || "<div class='muted'>no responses yet</div>"}
+        </div>`;
+      }).join("");
+      return `<h2>Quality canary <span class="h2note">— fixed prompts; compare responses run-over-run for drift</span></h2>${blocks}`;
+    }
+
+    (async () => {
+      const meta = document.getElementById("meta");
+      const content = document.getElementById("content");
+      const foot = document.getElementById("foot");
+      foot.innerHTML = "Harness: <code>benchmarks/run.ts</code>, <code>concurrency.ts</code>, <code>canary.ts</code> · models: Conclave room lineup + MiniMax · "
+        + "transports: plain + E2E · probe: Hetzner Helsinki (single vantage point) · "
+        + "JSON: <code>GET /api/bench</code>";
+      try {
+        const [benchRes, configRes] = await Promise.all([
+          fetch("/api/bench", { credentials: "same-origin" }),
+          fetch("/api/config", { credentials: "omit" }),
+        ]);
+        if (!benchRes.ok) throw new Error(benchRes.status === 403 ? "Invitation required." : `HTTP ${benchRes.status}`);
+        const d = await benchRes.json();
+        const cfg = configRes.ok ? await configRes.json() : null;
+        if (!d.available) {
+          meta.textContent = "No benchmark data yet.";
+          content.innerHTML = `<div class="empty">No benchmark runs recorded yet. The scheduled job will populate this, or run <code>npm run bench:run</code>.</div>`;
+          return;
+        }
+        meta.textContent = `Data generated ${when(d.generatedAt)} · updated ${when(d.dataUpdatedAt)}`;
+        content.innerHTML =
+          triggersBlock(d.triggers) +
+          statCards(d.latency, d.concurrency) +
+          capabilitiesTable(d.capabilities, cfg) +
+          timelineBlock(d.latency) +
+          latencyTable(d.latency) +
+          concurrencyTable(d.concurrency) +
+          canaryBlock(d.canary);
+      } catch (e) {
+        meta.textContent = "Failed to load benchmark data.";
+        content.innerHTML = `<div class="empty">Error: ${esc(e.message)}</div>`;
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,10 +1,10 @@
 {
   "schema": "conclave.frontend.provenance.v1",
-  "generated_at": "2026-06-20T15:42:27.650Z",
+  "generated_at": "2026-06-20T16:17:33.175Z",
   "purpose": "Hashes for the exact frontend assets served by Conclave. Users and reviewers can compare these hashes against independently obtained source/build artifacts.",
   "git": {
-    "commit": "unknown",
-    "branch": "unknown",
+    "commit": "56aa45841364998ba3217d3b0c824fa9b366579d",
+    "branch": "main",
     "dirty": true
   },
   "build": {
@@ -22,18 +22,18 @@
   "served_assets": [
     {
       "path": "packages/conclave/public/index.html",
-      "bytes": 8868,
+      "bytes": 9073,
       "sha256": {
-        "hex": "dffcdf6afa389525563079906f0278d8e8ab27746935728f173c350dc2be146f",
-        "sri": "sha256-3/zfavo4lSVWMHmQbwJ42OirJ3RpNXKPFzw1DcK+FG8="
+        "hex": "7f5e9c9942ca155ae4288b4360d675578ea26a829a593b85af7ab187ec3e7a39",
+        "sri": "sha256-f16cmULKFVrkKItDYNZ1V46iaoKaWTuFr3qxh+w+ejk="
       }
     },
     {
       "path": "packages/conclave/public/verify.html",
-      "bytes": 3134,
+      "bytes": 3338,
       "sha256": {
-        "hex": "8fa784667f2b58a77e4da2dc2c6b69ee9f379fb593e90a49fb601875b548fb51",
-        "sri": "sha256-j6eEZn8rWKd+TaLcLGtp7p83n7WT6QpJ+2AYdbVI+1E="
+        "hex": "332b2a9372530e252d20270ea0256f5083564f3ca36b5dbfadfcaeed68126e8e",
+        "sri": "sha256-Mysqk3JTDiUtICcOoCVvUINWTzyja12/rfyu7WgSbo4="
       }
     },
     {
@@ -54,18 +54,18 @@
     },
     {
       "path": "packages/conclave/public/e2ee-browser.js",
-      "bytes": 828887,
+      "bytes": 828873,
       "sha256": {
-        "hex": "8eefecdae3aff062da47d86d51d30c32e6e68176db70194c0a10002f1b9c28fc",
-        "sri": "sha256-ju/s2uOv8GLaR9htUdMMMubmgXbbcBlMChAALxucKPw="
+        "hex": "552f66d804f95ab3070aaf768a0a3a78dd3165eb4d26fed06d99282589d8ca92",
+        "sri": "sha256-VS9m2AT5WrMHCq92igo6eN0xZetNJv7QbZkoJYnYypI="
       }
     },
     {
       "path": "packages/conclave/public/attestation-browser.js",
-      "bytes": 740049,
+      "bytes": 740035,
       "sha256": {
-        "hex": "02dafaff00d0cf68d783cc4969a5fca58d109bb36868fe54f294ab33b5e2e775",
-        "sri": "sha256-Atr6/wDQz2jXg8xJaaX8pY0Qm7NoaP5U8pSrM7Xi53U="
+        "hex": "ff424667aa08b809c801829c6a3c6248d02c9b21a6e050047eed391f4ff5d993",
+        "sri": "sha256-/0JGZ6oIuAnIAYKcajxiSNAsmyGm4FAEfu05H0/12ZM="
       }
     },
     {
@@ -78,10 +78,10 @@
     },
     {
       "path": "packages/conclave/public/site.css",
-      "bytes": 2779,
+      "bytes": 3231,
       "sha256": {
-        "hex": "a9fe52f03e79204fb3514c21de97a77da677e902414c623b75f93f99339eed26",
-        "sri": "sha256-qf5S8D55IE+zUUwh3penfaZ36QJBTGI7dfk/mTOe7SY="
+        "hex": "5c62f9e0fe0327d947d9a80a6f01b0a3011a9b3537ec0f067f0184460f17afb7",
+        "sri": "sha256-XGL54P4DJ9lH2agKbwGwowEamzU37A8GfwGERg8Xr7c="
       }
     }
   ],
@@ -120,18 +120,18 @@
     },
     {
       "path": "packages/conclave/public/index.html",
-      "bytes": 8868,
+      "bytes": 9073,
       "sha256": {
-        "hex": "dffcdf6afa389525563079906f0278d8e8ab27746935728f173c350dc2be146f",
-        "sri": "sha256-3/zfavo4lSVWMHmQbwJ42OirJ3RpNXKPFzw1DcK+FG8="
+        "hex": "7f5e9c9942ca155ae4288b4360d675578ea26a829a593b85af7ab187ec3e7a39",
+        "sri": "sha256-f16cmULKFVrkKItDYNZ1V46iaoKaWTuFr3qxh+w+ejk="
       }
     },
     {
       "path": "packages/conclave/public/verify.html",
-      "bytes": 3134,
+      "bytes": 3338,
       "sha256": {
-        "hex": "8fa784667f2b58a77e4da2dc2c6b69ee9f379fb593e90a49fb601875b548fb51",
-        "sri": "sha256-j6eEZn8rWKd+TaLcLGtp7p83n7WT6QpJ+2AYdbVI+1E="
+        "hex": "332b2a9372530e252d20270ea0256f5083564f3ca36b5dbfadfcaeed68126e8e",
+        "sri": "sha256-Mysqk3JTDiUtICcOoCVvUINWTzyja12/rfyu7WgSbo4="
       }
     },
     {
@@ -144,10 +144,10 @@
     },
     {
       "path": "packages/conclave/public/site.css",
-      "bytes": 2779,
+      "bytes": 3231,
       "sha256": {
-        "hex": "a9fe52f03e79204fb3514c21de97a77da677e902414c623b75f93f99339eed26",
-        "sri": "sha256-qf5S8D55IE+zUUwh3penfaZ36QJBTGI7dfk/mTOe7SY="
+        "hex": "5c62f9e0fe0327d947d9a80a6f01b0a3011a9b3537ec0f067f0184460f17afb7",
+        "sri": "sha256-XGL54P4DJ9lH2agKbwGwowEamzU37A8GfwGERg8Xr7c="
       }
     },
     {

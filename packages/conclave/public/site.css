@@ -132,6 +132,29 @@ body.chat-page:has(#app:not(.hidden)) .nav-menu-btn:not([hidden]) {
   font-weight: 600;
 }
 
+.mode-compare {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 1.25rem 0;
+}
+
+.mode-card {
+  background: #fff;
+  border: 1px solid var(--border, #e5e2dc);
+  border-radius: 16px;
+  padding: 1rem;
+}
+
+.mode-card.primary {
+  border-color: rgba(45, 90, 74, 0.35);
+  box-shadow: 0 12px 30px rgba(45, 90, 74, 0.08);
+}
+
+.mode-card h2 {
+  margin-top: 0.2rem;
+}
+
 @media (max-width: 640px) {
   .site-nav {
     padding: 0.65rem 0.85rem;
@@ -145,5 +168,9 @@ body.chat-page:has(#app:not(.hidden)) .nav-menu-btn:not([hidden]) {
   /* Chat page on mobile: no duplicate link row — use hamburger drawer */
   body.chat-page .nav-links-desktop {
     display: none;
+  }
+
+  .mode-compare {
+    grid-template-columns: 1fr;
   }
 }

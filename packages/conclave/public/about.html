@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>About — Tao Conclave</title>
+  <link rel="stylesheet" href="/app.css" />
+  <link rel="stylesheet" href="/site.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <nav class="site-nav">
+    <a class="brand" href="/">Tao Conclave</a>
+    <div class="nav-links">
+      <a href="/">Chat</a>
+      <a href="/about" class="active">About</a>
+      <a href="/dont-trust-verify">Don't Trust. Verify.</a>
+      <a href="/privacy">Privacy</a>
+    </div>
+  </nav>
+
+  <main class="page-wrap">
+    <h1>About Tao Conclave</h1>
+    <p class="lede">A private AI chat app with two honest privacy modes: confidential TEE inference and browser-verified E2EE.</p>
+
+    <h2>What it does today</h2>
+    <p>Tao Conclave is built for useful AI without pretending every privacy mode proves the same thing. The app does not store your chat on the server.</p>
+    <ul>
+      <li><strong>TEE mode</strong> — messages are relayed to Chutes models running in verified secure hardware. Conclave can transiently see plaintext in this mode, so the claim depends on HTTPS, no logging, and hardware isolation.</li>
+      <li><strong>Verified E2EE Beta</strong> — your browser encrypts to a key bound to attested hardware. Conclave relays ciphertext only, and each E2EE turn can produce a receipt.</li>
+      <li><strong>Optional Web Research</strong> — powered by Brave Search API. When enabled, the exact query you confirm is sent to Brave. That turn is not private.</li>
+      <li><strong>Local history</strong> — if you turn on saved history, it stays in this browser only.</li>
+      <li><strong>Model choice</strong> — the picker shows models that are eligible for the current mode.</li>
+    </ul>
+
+    <h2>Don't trust. Verify.</h2>
+    <p>For E2EE turns, the receipt checker recomputes the key binding from raw TDX quote data, checks the ciphertext hash, and can be verified outside Conclave with the Chutes-documented Intel/NVIDIA attestation path.</p>
+    <p>See <a href="/dont-trust-verify">Don't Trust. Verify.</a> for the plain-language proof model.</p>
+
+    <h2>Web Research</h2>
+    <p>Web Research is off by default. Turn it on only when you want current sources and accept that the confirmed query leaves Conclave for Brave Search API. Free Web Research is limited to protect the shared search budget; private chat remains open.</p>
+
+    <h2>What is not included yet</h2>
+    <ul>
+      <li><strong>Fully independent frontend provenance</strong> — frontend hashes are published, and a public source mirror is prepared. Do not treat this as full independence until the public repo is live and hash-matched.</li>
+      <li><strong>Multi-model rooms and consensus</strong> — planned as an advanced surface, not the current MVP.</li>
+      <li><strong>Server-side memory</strong> — not implemented.</li>
+    </ul>
+
+    <h2>Operator telemetry</h2>
+    <p>We run unlisted benchmark telemetry to watch model latency, reliability, Web Research readiness, and cost. It uses fixed test prompts only and never contains user chat.</p>
+
+    <p>See <a href="/privacy">Privacy</a> for the exact privacy boundaries.</p>
+  </main>
+</body>
+</html>

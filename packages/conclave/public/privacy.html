@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy — Tao Conclave</title>
+  <link rel="stylesheet" href="/app.css" />
+  <link rel="stylesheet" href="/site.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <nav class="site-nav">
+    <a class="brand" href="/">Tao Conclave</a>
+    <div class="nav-links">
+      <a href="/">Chat</a>
+      <a href="/about">About</a>
+      <a href="/dont-trust-verify">Don't Trust. Verify.</a>
+      <a href="/privacy" class="active">Privacy</a>
+    </div>
+  </nav>
+
+  <main class="page-wrap">
+    <h1>Privacy</h1>
+    <div class="privacy-callout">
+      <strong>Mode-specific privacy · no server-side chat storage · history stays in your browser</strong>
+    </div>
+    <p class="lede">The short version: TEE mode is trust-minimized, Verified E2EE Beta is receipt-verifiable, and Web Research is a deliberate boundary crossing.</p>
+
+    <h2>TEE Mode</h2>
+    <ul>
+      <li>Your browser sends your message to Conclave over HTTPS, and Conclave relays it to Chutes for processing inside verified secure hardware.</li>
+      <li>In TEE mode, Conclave's server can transiently see the plaintext request.</li>
+      <li>Privacy depends on HTTPS, our no-logging commitment, and Chutes' hardware isolation.</li>
+      <li>We do not store chat prompts or replies on the server.</li>
+      <li>TEE mode is private, but it is not browser-verifiable per message the way E2EE is.</li>
+    </ul>
+
+    <h2>Verified E2EE Beta</h2>
+    <ul>
+      <li>Your browser encrypts the request before sending it to Conclave.</li>
+      <li>Conclave relays ciphertext only for that turn.</li>
+      <li>The encrypted request is sent to a key bound to Intel TDX and NVIDIA GPU attestation evidence.</li>
+      <li>Every E2EE message can produce a receipt with raw evidence, nonce, public key, and ciphertext hash.</li>
+      <li>The receipt can be checked in the browser or offline against the Chutes-documented Intel/NVIDIA attestation path.</li>
+      <li>Web Research is off in E2EE mode because search would leave the private boundary.</li>
+    </ul>
+
+    <h2>Web Research</h2>
+    <p>Web Research is off by default. If you turn it on, Conclave shows the exact proposed query before it leaves. Only the query you confirm is sent to Brave Search API to retrieve sources.</p>
+    <ul>
+      <li>A Web Research turn is not private.</li>
+      <li>Private chat history is not sent to Brave. Context may inform a proposed query, but the exact query is shown for confirmation before it leaves.</li>
+      <li>The Brave API key stays on the server.</li>
+      <li>If search fails, Conclave does not present the answer as web-sourced.</li>
+    </ul>
+
+    <h2>History</h2>
+    <ul>
+      <li>Saved history is optional.</li>
+      <li>If enabled, conversations are stored in this browser only.</li>
+      <li>History is not synced and is not stored by Conclave.</li>
+      <li>Clearing site data removes local history.</li>
+    </ul>
+
+    <h2>What We Do Not Claim Yet</h2>
+    <ul>
+      <li><strong>TEE mode is not zero knowledge to Conclave.</strong> Conclave can transiently see plaintext in TEE mode.</li>
+      <li><strong>E2EE is not magic.</strong> The model must decrypt the prompt inside the verified hardware to answer it.</li>
+      <li><strong>Frontend provenance is not fully independent yet.</strong> The app publishes frontend hashes, but the public source mirror must be live and hash-matched before this becomes independent proof.</li>
+      <li><strong>Software provenance is consistency-checked, not source-proven.</strong> Full source provenance for enclave measurements requires independent reproduction of the runtime build.</li>
+    </ul>
+
+    <h2>Proof and Receipts</h2>
+    <p>For the plain-language proof model, see <a href="/dont-trust-verify">Don't Trust. Verify.</a>. For a copied E2EE receipt, use the <a href="/verify.html">receipt checker</a>.</p>
+
+    <h2>Infrastructure</h2>
+    <ul>
+      <li>Nginx access logs record request metadata, not POST bodies or invitation request headers.</li>
+      <li>Application logs do not intentionally record prompts, replies, or API keys.</li>
+      <li>Operator telemetry uses fixed benchmark prompts only, never user chat.</li>
+      <li>Per-IP request counts are used to enforce free-trial limits, including the daily Web Research allowance. These are counts and dates keyed by IP hash only. They contain no prompt, reply, or chat content.</li>
+      <li>Web Research has a shared monthly budget cap with the search provider. When it is reached, Web Research returns temporarily unavailable rather than answering without sources.</li>
+      <li>The operator and pilot testers may have elevated rate limits via server-side invitation tokens stored as server-side hashes. Invitations may expire. This affects rate limits only; no chat content is recorded.</li>
+      <li>A daily spend cap protects the operator from runaway API cost. It is not a privacy control.</li>
+    </ul>
+
+    <p>If this page does not match what you observe in the app, treat that as a bug.</p>
+  </main>
+</body>
+</html>

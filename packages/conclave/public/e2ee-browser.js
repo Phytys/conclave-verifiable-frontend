@@ -1,4 +1,3 @@
-"use strict";
 var ConclaveE2eeChat = (() => {
   var __create = Object.create;
   var __defProp = Object.defineProperty;

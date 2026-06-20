@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Don't Trust. Verify. — Tao Conclave</title>
+  <link rel="stylesheet" href="/app.css" />
+  <link rel="stylesheet" href="/site.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <nav class="site-nav">
+    <a class="brand" href="/">Tao Conclave</a>
+    <div class="nav-links">
+      <a href="/">Chat</a>
+      <a href="/about">About</a>
+      <a href="/dont-trust-verify" class="active">Don't Trust. Verify.</a>
+      <a href="/privacy">Privacy</a>
+    </div>
+  </nav>
+
+  <main class="page-wrap wide">
+    <p class="eyebrow">Proof model</p>
+    <h1>Don't Trust. Verify.</h1>
+    <p class="lede">
+      Most AI services ask you to trust that your conversations are private. We'd rather prove what can be proven,
+      and be honest about exactly how far the proof goes.
+    </p>
+
+    <div class="privacy-callout">
+      <strong>The mode shown on each answer is the mode that actually happened.</strong>
+      If a turn cannot complete in a stronger privacy mode, Conclave must show the weaker resolved mode for that turn.
+      Fallback honesty is part of the privacy guarantee.
+    </div>
+
+    <section class="mode-compare">
+      <article class="mode-card">
+        <p class="eyebrow">Trust-minimized</p>
+        <h2>TEE Mode</h2>
+        <p>
+          Your browser sends your message to Conclave over HTTPS, and Conclave relays it to Chutes for processing
+          inside verified secure hardware. In this mode, Conclave's server can transiently see the plaintext request,
+          so privacy depends on HTTPS, our no-logging commitment, and Chutes' hardware isolation.
+        </p>
+        <p>
+          TEE mode is private, but it is not browser-verifiable per message the way E2EE is. There is no receipt
+          proving "Conclave only ever saw scrambled text," because in this mode that is not what happens.
+        </p>
+      </article>
+
+      <article class="mode-card primary">
+        <p class="eyebrow">Verify, don't trust</p>
+        <h2>Verified E2EE Beta</h2>
+        <p>
+          Your message is encrypted in your browser before it is sent. Conclave's servers and the network only see
+          scrambled text. Your message is decrypted only inside verified secure hardware, and the reply is encrypted
+          again before it leaves.
+        </p>
+        <p>
+          This is the mode you can check yourself. Every E2EE message produces a receipt.
+        </p>
+      </article>
+    </section>
+
+    <h2>What You Can Verify In E2EE Mode</h2>
+    <ul>
+      <li><strong>The hardware is genuine.</strong> Intel TDX and NVIDIA GPU evidence are checked against roots not controlled by Conclave.</li>
+      <li><strong>The key was not swapped.</strong> A nonce + public-key binding proves the key your browser encrypted to was inside the attested hardware.</li>
+      <li><strong>The receipt matches this exact message.</strong> A ciphertext fingerprint ties the proof to the encrypted request for that turn.</li>
+      <li><strong>You can check it without us.</strong> Copy the raw receipt and verify it offline or with the Chutes-documented Intel/NVIDIA attestation path.</li>
+    </ul>
+
+    <h2>What This Does And Does Not Prove</h2>
+    <ul>
+      <li><strong>The model has to read your message to answer it.</strong> In E2EE mode, that happens inside the sealed hardware. This is hardware-protected privacy, not magic.</li>
+      <li><strong>Web Search cannot be private.</strong> A search query must leave the secure boundary to reach the search provider. Conclave shows the exact query and asks before it crosses.</li>
+      <li><strong>The receipt tells the truth for the resolved turn.</strong> A TEE turn does not get the E2EE "Conclave saw ciphertext only" claim.</li>
+      <li><strong>Frontend provenance is not fully independent yet.</strong> The page publishes fingerprints of its own code, and a public source mirror is prepared so those hashes can be compared outside Conclave. Until that public repo is live and hash-matched, treat this as transparency, not full independence.</li>
+      <li><strong>Open source proves "this is the code running," not "the code is safe."</strong> Anyone can inspect public source, but human review still matters.</li>
+    </ul>
+
+    <h2>See The Proof For A Message</h2>
+    <p>
+      Open an E2EE answer's <strong>Verify this E2EE turn</strong> panel, then copy its raw evidence JSON.
+      Normal users can paste it into the receipt checker and stop when the checks pass.
+    </p>
+    <p>
+      <a class="proof-link" href="/verify.html">Open receipt checker</a>
+    </p>
+
+    <details class="verify-technical">
+      <summary>For developers and auditors</summary>
+      <p>The receipt is a self-contained artifact. You can verify it without trusting Conclave's page or servers.</p>
+      <ul>
+        <li><strong>Copy raw evidence JSON:</strong> raw TDX quote, GPU evidence, nonce, ML-KEM-768 public key, ciphertext hash, and observed measurements.</li>
+        <li><strong>Check it offline:</strong> run <code>python scripts/verify-conclave-receipt.py receipt.json --full</code> from the verification repo or local checkout.</li>
+        <li><strong>Verify against Chutes directly:</strong> Chutes documents the Intel DCAP and NVIDIA NRAS attestation flow that checks the same evidence.</li>
+        <li><strong>Inspect the page source:</strong> compare the browser asset hashes against a public release once the public verification repo is live.</li>
+      </ul>
+      <p>
+        What the receipt proves: your browser encrypted to a key bound by hardware attestation to a genuine Chutes TDX + NVIDIA instance,
+        and the ciphertext fingerprint matches the message that was relayed. What it does not prove: that the frontend code was honest before encrypting.
+        That requires comparing the page against public source.
+      </p>
+    </details>
+  </main>
+</body>
+</html>

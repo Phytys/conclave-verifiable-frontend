@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>E2EE Diagnostic — Tao Conclave</title>
+  <link rel="stylesheet" href="/app.css" />
+  <link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+  <nav class="site-nav">
+    <a class="brand" href="/">Tao Conclave</a>
+    <div class="nav-links">
+      <a href="/admin">Admin</a>
+      <a href="/dont-trust-verify">Don't Trust. Verify.</a>
+      <a href="/privacy">Privacy</a>
+    </div>
+  </nav>
+
+  <main class="page-wrap">
+    <h1>E2EE Attestation Diagnostic</h1>
+    <p class="lede">
+      Operator-only diagnostic. This runs in the Conclave backend to check
+      evidence shape, nonce/key binding, and a live Chutes E2EE worker
+      roundtrip. It does not create a user-facing verified claim.
+    </p>
+
+    <section class="privacy-callout">
+      <strong>Claim boundary:</strong>
+      this admin diagnostic can help operators debug evidence and transport, but the user-facing proof comes from
+      browser-side verification, browser encryption, and the per-turn E2EE receipt.
+    </section>
+
+    <h2>Login</h2>
+    <p><input type="password" id="adminSecret" placeholder="Admin secret" /> <button type="button" id="loginBtn">Login</button></p>
+
+    <h2>Diagnostic</h2>
+    <p>
+      <select id="modelSelect" disabled></select>
+      <button type="button" id="runBtn" disabled>Run diagnostic</button>
+    </p>
+    <pre id="diagnosticOut">Log in to run the backend diagnostic.</pre>
+
+    <h2>Browser Verification Spike</h2>
+    <p class="muted">
+      This tests the actual moat path: Conclave relays raw Chutes evidence, but
+      this browser verifies Intel DCAP + NVIDIA NRAS signatures itself. The relay
+      is availability-only; integrity must come from signatures checked here.
+    </p>
+    <p>
+      <button type="button" id="browserVerifyBtn" disabled>Verify live evidence in this browser</button>
+    </p>
+    <pre id="browserVerifyOut">Log in to run browser-side verification.</pre>
+  </main>
+
+  <script src="/attestation-browser.js"></script>
+  <script src="/attestation.js"></script>
+</body>
+</html>
+
