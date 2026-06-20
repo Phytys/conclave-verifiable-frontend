@@ -29,7 +29,7 @@
     <ul>
       <li><strong>TEE mode</strong> — messages are relayed to Chutes models running in verified secure hardware. Conclave can transiently see plaintext in this mode, so the claim depends on HTTPS, no logging, and hardware isolation.</li>
       <li><strong>Verified E2EE Beta</strong> — your browser encrypts to a key bound to attested hardware. Conclave relays ciphertext only, and each E2EE turn can produce a receipt.</li>
-      <li><strong>Optional Web Research</strong> — powered by Brave Search API. When enabled, the exact query you confirm is sent to Brave. That turn is not private.</li>
+      <li><strong>Web Research</strong> — powered by Brave Search API for turns that need current sources. Conclave shows the outbound query before it leaves. That turn is not private.</li>
       <li><strong>Local history</strong> — if you turn on saved history, it stays in this browser only.</li>
       <li><strong>Model choice</strong> — the picker shows models that are eligible for the current mode.</li>
     </ul>
@@ -39,7 +39,7 @@
     <p>See <a href="/dont-trust-verify">Don't Trust. Verify.</a> for the plain-language proof model.</p>
 
     <h2>Web Research</h2>
-    <p>Web Research is off by default. Turn it on only when you want current sources and accept that the confirmed query leaves Conclave for Brave Search API. Free Web Research is limited to protect the shared search budget; private chat remains open.</p>
+    <p>Web Research is not a private mode. It is a per-turn boundary crossing: you can ask for current sources, or Conclave may propose a search when private chat cannot honestly answer without live data. The outbound Brave query is shown before it leaves. Free Web Research is limited to protect the shared search budget; private chat remains open.</p>
 
     <h2>What is not included yet</h2>
     <ul>

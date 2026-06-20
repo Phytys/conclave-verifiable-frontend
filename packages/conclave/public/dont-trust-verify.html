@@ -74,7 +74,7 @@
     <h2>What This Does And Does Not Prove</h2>
     <ul>
       <li><strong>The model has to read your message to answer it.</strong> In E2EE mode, that happens inside the sealed hardware. This is hardware-protected privacy, not magic.</li>
-      <li><strong>Web Search cannot be private.</strong> A search query must leave the secure boundary to reach the search provider. Conclave shows the exact query and asks before it crosses.</li>
+      <li><strong>Web Research cannot be private.</strong> A search query must leave the secure boundary to reach the search provider. Conclave treats that as a separate web-exposed turn: it shows the outbound Brave query before it leaves, and the answer footer records that boundary crossing.</li>
       <li><strong>The receipt tells the truth for the resolved turn.</strong> A TEE turn does not get the E2EE "Conclave saw ciphertext only" claim.</li>
       <li><strong>Frontend provenance is not fully independent yet.</strong> The page publishes fingerprints of its own code, and a public source mirror is prepared so those hashes can be compared outside Conclave. Until that public repo is live and hash-matched, treat this as transparency, not full independence.</li>
       <li><strong>Open source proves "this is the code running," not "the code is safe."</strong> Anyone can inspect public source, but human review still matters.</li>

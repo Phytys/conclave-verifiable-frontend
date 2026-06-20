@@ -25,7 +25,7 @@
     <div class="privacy-callout">
       <strong>Mode-specific privacy · no server-side chat storage · history stays in your browser</strong>
     </div>
-    <p class="lede">The short version: TEE mode is trust-minimized, Verified E2EE Beta is receipt-verifiable, and Web Research is a deliberate boundary crossing.</p>
+    <p class="lede">The short version: TEE mode is trust-minimized, Verified E2EE Beta is receipt-verifiable, and Web Research is a deliberate per-turn boundary crossing.</p>
 
     <h2>TEE Mode</h2>
     <ul>
@@ -43,14 +43,14 @@
       <li>The encrypted request is sent to a key bound to Intel TDX and NVIDIA GPU attestation evidence.</li>
       <li>Every E2EE message can produce a receipt with raw evidence, nonce, public key, and ciphertext hash.</li>
       <li>The receipt can be checked in the browser or offline against the Chutes-documented Intel/NVIDIA attestation path.</li>
-      <li>Web Research is off in E2EE mode because search would leave the private boundary.</li>
+      <li>If a turn uses Web Research, it leaves the E2EE privacy boundary and must be shown as a web-exposed turn, not an E2EE-private turn.</li>
     </ul>
 
     <h2>Web Research</h2>
-    <p>Web Research is off by default. If you turn it on, Conclave shows the exact proposed query before it leaves. Only the query you confirm is sent to Brave Search API to retrieve sources.</p>
+    <p>Web Research is a per-turn crossing for questions that need current external sources. You can ask for it directly, and Conclave may also propose it when private chat cannot honestly answer without live data. Before a query leaves, Conclave shows the exact Brave Search query for confirmation; session skip only applies when you choose it for direct, non-contextual searches.</p>
     <ul>
       <li>A Web Research turn is not private.</li>
-      <li>Private chat history is not sent to Brave. Context may inform a proposed query, but the exact query is shown for confirmation before it leaves.</li>
+      <li>Private chat history is not sent to Brave. Context may inform a proposed query, but the outbound query is shown before it leaves.</li>
       <li>The Brave API key stays on the server.</li>
       <li>If search fails, Conclave does not present the answer as web-sourced.</li>
     </ul>
