@@ -684,6 +684,10 @@ function setTransport(mode) {
   if (mode === "e2ee" && !config.transports?.e2ee?.enabled) return;
   const before = [...selectedModelIds];
   selectedTransport = mode === "e2ee" ? "e2ee" : "tee";
+  if (selectedTransport === "e2ee") {
+    const e2eeDefault = resolveDefaultModelId();
+    if (e2eeDefault) selectedModelIds = [e2eeDefault];
+  }
   updateTransportUI();
   announceModelSwitch(before);
 }
@@ -746,7 +750,10 @@ function slotBadges(m) {
   if (m.webResearch) out.push("Web");
   out.push("Private");
   out.push("TEE");
-  if (m.e2ee) out.push("E2EE beta");
+  if (m.e2ee) {
+    const usable = m.e2eeCapacity?.usableInstances;
+    out.push(usable != null ? `E2EE beta · ${usable} live` : "E2EE beta");
+  }
   return out;
 }
 
@@ -777,6 +784,7 @@ function eligibleModelsForMode() {
 
 function defaultModelCandidates() {
   const defaults = config.defaults || {};
+  if (selectedTransport === "e2ee") return [defaults.e2ee, defaults.fast, defaults.tee, config.defaultModel].filter(Boolean);
   return [defaults.fast, defaults.tee, config.defaultModel].filter(Boolean);
 }
 
@@ -1562,7 +1570,7 @@ async function executeBrowserE2eeTurn({ text, models, history, clearInput }) {
     const result = await window.ConclaveE2eeChat.runBrowserVerifiedE2eeChat({
       model: { id: modelId, label: modelLabel(modelId), chuteId: meta.chuteId },
       messages: [...history, { role: "user", content: text }],
-      maxTokens: 512,
+      maxTokens: 4096,
       temperature: 0.3,
       onStep: (step, state) => setE2eeProgress(turn, step, state),
     });
@@ -1597,9 +1605,26 @@ async function executeBrowserE2eeTurn({ text, models, history, clearInput }) {
     };
     setStatus("idle", "Browser-verified E2EE complete.");
   } catch (e) {
+    const latencyMs = Math.round(performance.now() - started);
     turn.pending = false;
     turn.progress = null;
+    turn.elapsedMs = latencyMs;
     turn.error = e.message || String(e);
+    if (e.browserVerification) turn.browserVerification = e.browserVerification;
+    turn.reply = {
+      modelId,
+      modelLabel: modelLabel(modelId),
+      text: "",
+      failed: true,
+      transportFailed: true,
+      failureReason: turn.error,
+      latencyMs,
+      retryCount: 0,
+      transport: "e2ee",
+      tier: "Browser-verified E2EE",
+      attestationVerified: !!e.browserVerification,
+      serverStorage: "none",
+    };
     setStatus("error", turn.error);
   }
   stopProgressTimer();

@@ -1,9 +1,9 @@
 {
   "schema": "conclave.frontend.provenance.v1",
-  "generated_at": "2026-06-20T16:28:18.858Z",
+  "generated_at": "2026-06-20T18:00:24.184Z",
   "purpose": "Hashes for the exact frontend assets served by Conclave. Users and reviewers can compare these hashes against independently obtained source/build artifacts.",
   "git": {
-    "commit": "084edf393c5cb0ca4b3310fc3e5911ccd2313420",
+    "commit": "b55267148beee0c4e13609600ac89d537d1eeda2",
     "branch": "main",
     "dirty": true
   },
@@ -38,10 +38,10 @@
     },
     {
       "path": "packages/conclave/public/app.js",
-      "bytes": 68034,
+      "bytes": 68953,
       "sha256": {
-        "hex": "ef7921e05cc99f62397f3135904e24c095c099904da92bf8e43a9aea0d13eb35",
-        "sri": "sha256-73kh4FzJn2I5fzE1kE4kwJXAmZBNqSv45Dqa6g0T6zU="
+        "hex": "d6639e278f577776b40874b0160b3da1965e9a2b0340007cc1f8840609bd7e49",
+        "sri": "sha256-1mOeJ49Xd3a0CHSwFgs9oZZemisDQAB8wfiEBgm9fkk="
       }
     },
     {
@@ -54,18 +54,18 @@
     },
     {
       "path": "packages/conclave/public/e2ee-browser.js",
-      "bytes": 828873,
+      "bytes": 831419,
       "sha256": {
-        "hex": "552f66d804f95ab3070aaf768a0a3a78dd3165eb4d26fed06d99282589d8ca92",
-        "sri": "sha256-VS9m2AT5WrMHCq92igo6eN0xZetNJv7QbZkoJYnYypI="
+        "hex": "b6c759ee2dd3d8a2508fa53aff62212c19b3c697d28f0040f0484521f6a08e33",
+        "sri": "sha256-tsdZ7i3T2KJQj6U6/2IhLBmzxpfSjwBA8EhFIfagjjM="
       }
     },
     {
       "path": "packages/conclave/public/attestation-browser.js",
-      "bytes": 740035,
+      "bytes": 740049,
       "sha256": {
-        "hex": "ff424667aa08b809c801829c6a3c6248d02c9b21a6e050047eed391f4ff5d993",
-        "sri": "sha256-/0JGZ6oIuAnIAYKcajxiSNAsmyGm4FAEfu05H0/12ZM="
+        "hex": "02dafaff00d0cf68d783cc4969a5fca58d109bb36868fe54f294ab33b5e2e775",
+        "sri": "sha256-Atr6/wDQz2jXg8xJaaX8pY0Qm7NoaP5U8pSrM7Xi53U="
       }
     },
     {
@@ -88,10 +88,10 @@
   "source_files": [
     {
       "path": "packages/conclave/src/browser-e2ee-chat.ts",
-      "bytes": 9546,
+      "bytes": 12178,
       "sha256": {
-        "hex": "5d768e3f395f4df2cf9e42909fef0a37d21f180179c9b2a5e3352ccbb5bf9296",
-        "sri": "sha256-XXaOPzlfTfLPnkKQn+8KN9IfGAF5ybKl4zUsy7W/kpY="
+        "hex": "25fe6157f7c90b142444c3a59da39d9bbf6483e2cfb09eb72a9249528ae7b5e5",
+        "sri": "sha256-Jf5hV/fJCxQkRMOlnaOdm79kg+LPsJ63KpJJUornteU="
       }
     },
     {
@@ -104,10 +104,10 @@
     },
     {
       "path": "packages/conclave/public/app.js",
-      "bytes": 68034,
+      "bytes": 68953,
       "sha256": {
-        "hex": "ef7921e05cc99f62397f3135904e24c095c099904da92bf8e43a9aea0d13eb35",
-        "sri": "sha256-73kh4FzJn2I5fzE1kE4kwJXAmZBNqSv45Dqa6g0T6zU="
+        "hex": "d6639e278f577776b40874b0160b3da1965e9a2b0340007cc1f8840609bd7e49",
+        "sri": "sha256-1mOeJ49Xd3a0CHSwFgs9oZZemisDQAB8wfiEBgm9fkk="
       }
     },
     {

@@ -1,3 +1,4 @@
+"use strict";
 var ConclaveE2eeChat = (() => {
   var __create = Object.create;
   var __defProp = Object.defineProperty;
@@ -23273,6 +23274,26 @@ ${pckCertChain}`;
   }
 
   // packages/conclave/src/browser-e2ee-chat.ts
+  var BROWSER_E2EE_DEFAULT_MAX_TOKENS = 4096;
+  function browserE2eeSystemPrompt() {
+    const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    return `You are the Conclave assistant in a browser-verified E2EE private chat.
+
+Answer clearly and specifically. Put the final answer in the message content field. Do not use extended hidden reasoning.
+
+Private chat has no live web access. For current, time-sensitive, or source-dependent claims, say that verification requires Web Research.
+
+If the user asks what model you are, who made you, or whether you are Claude/GPT/Gemini/etc., do not claim a vendor/model identity from your own text generation. Say: "I'm the Conclave assistant. The disclosure details show the backend model selected for this turn."
+
+Privacy and honesty boundary:
+If you lack current data, source access, or enough context, say so plainly. Do not invent specifics, numbers, dates, sources, citations, identities, or private facts.
+
+Today is ${today}.`;
+  }
+  function withBrowserE2eeSystemPrompt(messages) {
+    if (messages.some((m) => m.role === "system")) return messages;
+    return [{ role: "system", content: browserE2eeSystemPrompt() }, ...messages];
+  }
   function bytesToHex2(bytes) {
     return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   }
@@ -23288,7 +23309,9 @@ ${pckCertChain}`;
     return bytesToHex2(u8);
   }
   async function sha256BytesHex(bytes) {
-    return bytesToHex2(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+    const input = new ArrayBuffer(bytes.byteLength);
+    new Uint8Array(input).set(bytes);
+    return bytesToHex2(new Uint8Array(await crypto.subtle.digest("SHA-256", input)));
   }
   async function api(path, body) {
     const res = await fetch(path, {
@@ -23298,18 +23321,36 @@ ${pckCertChain}`;
       credentials: "same-origin"
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (!res.ok) throw new Error(userFacingApiError(data, res.status));
     return data;
+  }
+  function parseJsonish(value) {
+    if (typeof value !== "string") return value;
+    try {
+      return JSON.parse(value);
+    } catch {
+      return value;
+    }
+  }
+  function userFacingApiError(data, status) {
+    const parsedError = parseJsonish(data?.error);
+    const detail = (parsedError && typeof parsedError === "object" ? parsedError.detail : void 0) ?? data?.detail ?? (typeof parsedError === "string" ? parsedError : void 0);
+    const message2 = String(detail || data?.error || `HTTP ${status}`);
+    if (/maximum capacity|rate limit|rate_limited|too many requests/i.test(message2)) {
+      return "The selected E2EE enclave is at maximum capacity. Try again shortly or switch to another E2EE-capable model.";
+    }
+    return message2;
   }
   function extractAssistantText(raw) {
     const normalized = normalizeCompletion(raw);
     if (normalized.finalText) return normalized.finalText;
     const choice = raw?.choices?.[0];
     const msg = choice?.message ?? choice?.delta ?? {};
+    if (normalized.reasoningText) {
+      throw new Error("The encrypted model returned no final answer. Nothing was displayed. Please retry or switch models.");
+    }
     const candidates = [
       msg.content,
-      msg.reasoning_content,
-      msg.reasoning,
       choice?.text,
       raw?.text,
       raw?.content,
@@ -23409,8 +23450,8 @@ ${pckCertChain}`;
     if (!invokeNonce) throw new Error("No Chutes E2EE invoke nonce available.");
     const payload = {
       model: opts2.model.chuteId,
-      messages: opts2.messages,
-      max_tokens: opts2.maxTokens ?? 512,
+      messages: withBrowserE2eeSystemPrompt(opts2.messages),
+      max_tokens: opts2.maxTokens ?? BROWSER_E2EE_DEFAULT_MAX_TOKENS,
       temperature: opts2.temperature ?? 0.3,
       stream: false
     };
@@ -23428,22 +23469,37 @@ ${pckCertChain}`;
     const encryptedBlobBytes = base64ToBytes2(encrypted.blobB64);
     const encryptedBlobSha256Hex = await sha256BytesHex(encryptedBlobBytes);
     opts2.onStep?.("model", "running");
-    const relayed = await api("/api/e2ee/invoke", {
-      chuteId: opts2.model.chuteId,
-      instanceId: instance.instance_id,
-      nonce: invokeNonce,
-      path: "/v1/chat/completions",
-      stream: false,
-      blobB64: encrypted.blobB64
-    });
-    opts2.onStep?.("decrypt", "running");
-    const raw = await decryptE2eeResponse({
-      bodyB64: relayed.bodyB64,
-      responseSecretKey: encrypted.responseSecretKey,
-      verification: transportVerification
-    });
-    opts2.onStep?.("decrypt", "done");
-    const text = extractAssistantText(raw);
+    let relayed;
+    try {
+      relayed = await api("/api/e2ee/invoke", {
+        chuteId: opts2.model.chuteId,
+        instanceId: instance.instance_id,
+        nonce: invokeNonce,
+        path: "/v1/chat/completions",
+        stream: false,
+        blobB64: encrypted.blobB64
+      });
+    } catch (e) {
+      e.browserVerification = verification;
+      e.e2eeStage = "model";
+      throw e;
+    }
+    let raw;
+    let text;
+    try {
+      opts2.onStep?.("decrypt", "running");
+      raw = await decryptE2eeResponse({
+        bodyB64: relayed.bodyB64,
+        responseSecretKey: encrypted.responseSecretKey,
+        verification: transportVerification
+      });
+      opts2.onStep?.("decrypt", "done");
+      text = extractAssistantText(raw);
+    } catch (e) {
+      e.browserVerification = verification;
+      e.e2eeStage = "decrypt";
+      throw e;
+    }
     return {
       ok: true,
       text,

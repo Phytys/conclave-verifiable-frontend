@@ -1,3 +1,4 @@
+// @ts-expect-error Experimental JS scaffold is intentionally kept outside the TS build.
 import { buildE2eeRequest, decryptE2eeResponse } from "../experimental/e2ee-transport.js";
 import { verifyBrowserEvidence } from "./browser-attestation.js";
 import { normalizeCompletion } from "../../../lib/normalize.js";
@@ -7,6 +8,29 @@ type E2eeModel = {
   label?: string;
   chuteId: string;
 };
+
+const BROWSER_E2EE_DEFAULT_MAX_TOKENS = 4096;
+
+function browserE2eeSystemPrompt(): string {
+  const today = new Date().toISOString().slice(0, 10);
+  return `You are the Conclave assistant in a browser-verified E2EE private chat.
+
+Answer clearly and specifically. Put the final answer in the message content field. Do not use extended hidden reasoning.
+
+Private chat has no live web access. For current, time-sensitive, or source-dependent claims, say that verification requires Web Research.
+
+If the user asks what model you are, who made you, or whether you are Claude/GPT/Gemini/etc., do not claim a vendor/model identity from your own text generation. Say: "I'm the Conclave assistant. The disclosure details show the backend model selected for this turn."
+
+Privacy and honesty boundary:
+If you lack current data, source access, or enough context, say so plainly. Do not invent specifics, numbers, dates, sources, citations, identities, or private facts.
+
+Today is ${today}.`;
+}
+
+function withBrowserE2eeSystemPrompt(messages: Array<{ role: string; content: string }>) {
+  if (messages.some((m) => m.role === "system")) return messages;
+  return [{ role: "system", content: browserE2eeSystemPrompt() }, ...messages];
+}
 
 function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -26,7 +50,9 @@ function randomHex(bytes: number): string {
 }
 
 async function sha256BytesHex(bytes: Uint8Array): Promise<string> {
-  return bytesToHex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+  const input = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(input).set(bytes);
+  return bytesToHex(new Uint8Array(await crypto.subtle.digest("SHA-256", input)));
 }
 
 async function api(path: string, body?: unknown) {
@@ -37,8 +63,30 @@ async function api(path: string, body?: unknown) {
     credentials: "same-origin",
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  if (!res.ok) throw new Error(userFacingApiError(data, res.status));
   return data;
+}
+
+function parseJsonish(value: unknown): any {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
+
+function userFacingApiError(data: any, status: number): string {
+  const parsedError = parseJsonish(data?.error);
+  const detail =
+    (parsedError && typeof parsedError === "object" ? parsedError.detail : undefined) ??
+    data?.detail ??
+    (typeof parsedError === "string" ? parsedError : undefined);
+  const message = String(detail || data?.error || `HTTP ${status}`);
+  if (/maximum capacity|rate limit|rate_limited|too many requests/i.test(message)) {
+    return "The selected E2EE enclave is at maximum capacity. Try again shortly or switch to another E2EE-capable model.";
+  }
+  return message;
 }
 
 function extractAssistantText(raw: any): string {
@@ -46,10 +94,11 @@ function extractAssistantText(raw: any): string {
   if (normalized.finalText) return normalized.finalText;
   const choice = raw?.choices?.[0];
   const msg = choice?.message ?? choice?.delta ?? {};
+  if (normalized.reasoningText) {
+    throw new Error("The encrypted model returned no final answer. Nothing was displayed. Please retry or switch models.");
+  }
   const candidates = [
     msg.content,
-    msg.reasoning_content,
-    msg.reasoning,
     choice?.text,
     raw?.text,
     raw?.content,
@@ -176,8 +225,8 @@ export async function runBrowserVerifiedE2eeChat(opts: {
 
   const payload = {
     model: opts.model.chuteId,
-    messages: opts.messages,
-    max_tokens: opts.maxTokens ?? 512,
+    messages: withBrowserE2eeSystemPrompt(opts.messages),
+    max_tokens: opts.maxTokens ?? BROWSER_E2EE_DEFAULT_MAX_TOKENS,
     temperature: opts.temperature ?? 0.3,
     stream: false,
   };
@@ -195,22 +244,37 @@ export async function runBrowserVerifiedE2eeChat(opts: {
   const encryptedBlobBytes = base64ToBytes(encrypted.blobB64);
   const encryptedBlobSha256Hex = await sha256BytesHex(encryptedBlobBytes);
   opts.onStep?.("model", "running");
-  const relayed = await api("/api/e2ee/invoke", {
-    chuteId: opts.model.chuteId,
-    instanceId: instance.instance_id,
-    nonce: invokeNonce,
-    path: "/v1/chat/completions",
-    stream: false,
-    blobB64: encrypted.blobB64,
-  });
-  opts.onStep?.("decrypt", "running");
-  const raw = await decryptE2eeResponse({
-    bodyB64: relayed.bodyB64,
-    responseSecretKey: encrypted.responseSecretKey,
-    verification: transportVerification,
-  });
-  opts.onStep?.("decrypt", "done");
-  const text = extractAssistantText(raw);
+  let relayed;
+  try {
+    relayed = await api("/api/e2ee/invoke", {
+      chuteId: opts.model.chuteId,
+      instanceId: instance.instance_id,
+      nonce: invokeNonce,
+      path: "/v1/chat/completions",
+      stream: false,
+      blobB64: encrypted.blobB64,
+    });
+  } catch (e: any) {
+    e.browserVerification = verification;
+    e.e2eeStage = "model";
+    throw e;
+  }
+  let raw;
+  let text;
+  try {
+    opts.onStep?.("decrypt", "running");
+    raw = await decryptE2eeResponse({
+      bodyB64: relayed.bodyB64,
+      responseSecretKey: encrypted.responseSecretKey,
+      verification: transportVerification,
+    });
+    opts.onStep?.("decrypt", "done");
+    text = extractAssistantText(raw);
+  } catch (e: any) {
+    e.browserVerification = verification;
+    e.e2eeStage = "decrypt";
+    throw e;
+  }
   return {
     ok: true,
     text,
