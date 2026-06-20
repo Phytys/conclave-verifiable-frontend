@@ -1,0 +1,44 @@
+name: frontend provenance
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  build-provenance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Upload provenance manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-provenance
+          path: packages/conclave/public/frontend-provenance.json
+
+      - name: Upload served frontend assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: served-frontend-assets
+          path: |
+            packages/conclave/public/index.html
+            packages/conclave/public/verify.html
+            packages/conclave/public/app.js
+            packages/conclave/public/verify.js
+            packages/conclave/public/e2ee-browser.js
+            packages/conclave/public/attestation-browser.js
+            packages/conclave/public/app.css
+            packages/conclave/public/site.css

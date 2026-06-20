@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tao Conclave</title>
+  <link rel="stylesheet" href="/app.css" />
+  <link rel="stylesheet" href="/site.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="/e2ee-browser.js"></script>
+</head>
+<body class="chat-page">
+  <nav class="site-nav">
+    <a class="brand" href="/">Tao Conclave</a>
+    <div class="nav-links nav-links-desktop">
+      <a href="/" class="active">Chat</a>
+      <a href="/about">About</a>
+      <a href="/privacy">Privacy</a>
+    </div>
+    <button type="button" id="menuBtn" class="icon-btn nav-menu-btn" aria-haspopup="dialog" aria-controls="appMenu" aria-label="Open menu" hidden>
+      <span class="menu-icon" aria-hidden="true"></span>
+    </button>
+  </nav>
+
+  <div id="gate" class="gate hidden">
+    <div class="gate-card">
+      <h1>Tao Conclave</h1>
+      <p class="muted">Private AI chat on Chutes confidential TEE. Enter the access passphrase to continue.</p>
+      <input type="password" id="gatePass" placeholder="Passphrase" autocomplete="current-password" />
+      <button type="button" id="gateBtn" class="primary">Enter</button>
+      <p class="muted gate-hint">Passphrase is remembered on this device after a successful login.</p>
+      <p class="powered-by">Powered by <a href="https://chutes.ai" target="_blank" rel="noopener noreferrer">Chutes</a></p>
+      <p id="gateError" class="error hidden"></p>
+    </div>
+  </div>
+
+  <main id="app" class="app hidden">
+    <header class="top">
+      <div class="top-main">
+        <h2 class="page-title">Private by nature.</h2>
+      </div>
+    </header>
+
+    <section id="conversation" class="conversation"></section>
+
+    <footer class="composer">
+      <div class="prompt-chips" aria-label="Prompt ideas">
+        <button type="button" data-prompt="Write a clear, thoughtful draft about ">Write</button>
+        <button type="button" data-prompt="Help me brainstorm ideas for ">Brainstorm</button>
+        <button type="button" data-prompt="Help me explore ">Explore</button>
+      </div>
+      <div class="composer-controls">
+        <button type="button" id="modelPickerBtn" class="control-card" aria-haspopup="dialog" aria-controls="modelSheet">
+          <span class="control-label">Chat model</span>
+          <span class="control-hint" id="modelHint">1 selected · confidential TEE</span>
+        </button>
+        <button type="button" id="transportTee" class="mode-btn active" aria-pressed="true">TEE</button>
+        <button type="button" id="transportE2ee" class="mode-btn e2ee-mode-btn" aria-pressed="false" hidden>Verified E2EE Beta</button>
+        <button type="button" id="searchToggle" class="mode-btn search-toggle" aria-pressed="false" hidden></button>
+        <details class="privacy-note" id="privacyModeNote">
+          <summary id="privacyModeSummary">Mode details</summary>
+          <p id="privacyModeBody"></p>
+        </details>
+      </div>
+      <div class="composer-row">
+        <textarea id="messageInput" rows="2" placeholder="Ask privately…" enterkeyhint="send"></textarea>
+        <button type="button" id="sendBtn" class="primary">Send</button>
+      </div>
+    </footer>
+
+  </main>
+
+  <aside id="appMenu" class="app-menu hidden" aria-hidden="true">
+    <div class="menu-panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+      <div class="menu-head">
+        <h2 id="menuTitle">Menu</h2>
+        <button type="button" id="closeMenuBtn" class="text-btn">Close</button>
+      </div>
+      <button type="button" id="newChatBtn" class="menu-action">New chat</button>
+      <button type="button" id="historyBtn" class="menu-action">Chat History</button>
+      <button type="button" id="invitationBtn" class="menu-action">Invitation</button>
+      <a class="menu-link" id="dashboardLink" href="/dashboard">Dashboard-dev</a>
+      <a class="menu-link" href="/about">About</a>
+      <a class="menu-link" href="/privacy">Privacy</a>
+      <div class="history-controls">
+        <label class="toggle"><input type="checkbox" id="neverSuggestSearch" /> Never suggest web search</label>
+        <span class="hint">Private chat only. You can still paste explicit search requests.</span>
+        <label class="toggle"><input type="checkbox" id="saveHistory" /> Save history on this device</label>
+        <span class="hint">History is per-device, not synced.</span>
+        <button type="button" id="clearHistory" class="text-btn burn">Clear history</button>
+      </div>
+    </div>
+  </aside>
+
+  <section class="landing-story" aria-label="Why Tao Conclave">
+    <div class="landing-story-inner">
+      <p class="eyebrow">Why Tao Conclave</p>
+      <h2>Private chat on censorship-resistant rails.</h2>
+      <p class="story-lede">
+        Tao Conclave is built for people who want useful AI without handing every thought to a single centralized model provider.
+      </p>
+      <div class="feature-grid">
+        <article>
+          <span>01</span>
+          <h3>Private by default</h3>
+          <p>Your normal chat runs through Chutes confidential TEE models. Conclave does not store your prompts or replies on the server.</p>
+        </article>
+        <article>
+          <span>02</span>
+          <h3>Powered by Chutes</h3>
+          <p>Chutes runs on Bittensor, a decentralized AI network. That means model access is not tied to one closed platform or one company’s policy switch.</p>
+        </article>
+        <article>
+          <span>03</span>
+          <h3>Search when you need it</h3>
+          <p>If your question needs current sources, we show the exact query and ask before anything goes to Brave.</p>
+        </article>
+        <article>
+          <span>04</span>
+          <h3>Honest controls</h3>
+          <p>The model picker adapts to the mode you choose, and each answer shows a compact footer for the privacy and transport path used.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div id="statusLine" class="status-line">Private</div>
+    <p class="powered-by app-powered">Powered by <a href="https://chutes.ai" target="_blank" rel="noopener noreferrer">Chutes</a></p>
+  </footer>
+
+  <dialog id="historyDialog">
+    <h2>Past conversations</h2>
+    <ul id="historyList"></ul>
+    <button type="button" id="closeHistory" class="secondary">Close</button>
+  </dialog>
+
+  <dialog id="invitationDialog">
+    <h2>Invitation</h2>
+    <p class="muted">Invitation codes lift Web Research limits on this browser until they expire. They do not change the privacy boundary: Web Research still shows the query before anything leaves.</p>
+    <label class="field-label" for="invitationCode">Invitation code</label>
+    <input type="text" id="invitationCode" class="text-input" autocomplete="off" spellcheck="false" placeholder="Paste invitation code" />
+    <p id="invitationStatus" class="dialog-note"></p>
+    <div class="dialog-actions">
+      <button type="button" id="saveInvitation" class="primary">Save invitation</button>
+      <button type="button" id="removeInvitation" class="secondary">Remove</button>
+      <button type="button" id="closeInvitation" class="secondary">Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="modelSheet" class="model-sheet">
+    <div class="sheet-head">
+      <div>
+        <h2>Choose model</h2>
+        <p class="muted" id="modelSheetIntro">Pick one private model for chat.</p>
+      </div>
+      <button type="button" id="closeModelSheet" class="text-btn">Done</button>
+    </div>
+    <input type="search" id="modelSearch" class="model-search" placeholder="Search models" autocomplete="off" />
+    <div id="modelPicker" class="model-list" role="listbox" aria-label="Select model" aria-multiselectable="false"></div>
+  </dialog>
+
+  <dialog id="searchConfirmDialog" class="search-confirm-dialog">
+    <h2>Search the web?</h2>
+    <p class="muted">
+      This turn is not private. The query below will leave Conclave and be sent to Brave to retrieve sources. You can edit it first.
+    </p>
+    <textarea class="query-preview" id="searchQueryPreview" rows="2" spellcheck="false"></textarea>
+    <label class="search-session-skip">
+      <input type="checkbox" id="skipSearchConfirmSession" />
+      Don't ask again this session
+    </label>
+    <div class="dialog-actions">
+      <button type="button" id="cancelSearchSend" class="secondary">Cancel</button>
+      <button type="button" id="confirmSearchSend" class="primary">Send to Brave</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

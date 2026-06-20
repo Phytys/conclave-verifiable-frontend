@@ -1,0 +1,162 @@
+{
+  "schema": "conclave.frontend.provenance.v1",
+  "generated_at": "2026-06-20T15:42:27.650Z",
+  "purpose": "Hashes for the exact frontend assets served by Conclave. Users and reviewers can compare these hashes against independently obtained source/build artifacts.",
+  "git": {
+    "commit": "unknown",
+    "branch": "unknown",
+    "dirty": true
+  },
+  "build": {
+    "commands": [
+      "npm run sync:attestation-browser",
+      "npm run sync:e2ee-browser",
+      "npm run sync:frontend-provenance"
+    ],
+    "node": "v24.3.0"
+  },
+  "limits": [
+    "This manifest is served by Conclave, so it is a transparency artifact, not independent proof by itself.",
+    "Independent proof requires comparing these hashes to a public repository, release artifact, or another mirror not controlled by Conclave."
+  ],
+  "served_assets": [
+    {
+      "path": "packages/conclave/public/index.html",
+      "bytes": 8868,
+      "sha256": {
+        "hex": "dffcdf6afa389525563079906f0278d8e8ab27746935728f173c350dc2be146f",
+        "sri": "sha256-3/zfavo4lSVWMHmQbwJ42OirJ3RpNXKPFzw1DcK+FG8="
+      }
+    },
+    {
+      "path": "packages/conclave/public/verify.html",
+      "bytes": 3134,
+      "sha256": {
+        "hex": "8fa784667f2b58a77e4da2dc2c6b69ee9f379fb593e90a49fb601875b548fb51",
+        "sri": "sha256-j6eEZn8rWKd+TaLcLGtp7p83n7WT6QpJ+2AYdbVI+1E="
+      }
+    },
+    {
+      "path": "packages/conclave/public/app.js",
+      "bytes": 68034,
+      "sha256": {
+        "hex": "ef7921e05cc99f62397f3135904e24c095c099904da92bf8e43a9aea0d13eb35",
+        "sri": "sha256-73kh4FzJn2I5fzE1kE4kwJXAmZBNqSv45Dqa6g0T6zU="
+      }
+    },
+    {
+      "path": "packages/conclave/public/verify.js",
+      "bytes": 12664,
+      "sha256": {
+        "hex": "f7db4114ab5ad76ca81a593a80cea52faaed3c65f5c311ddb3d7c1945eb53db6",
+        "sri": "sha256-99tBFKta12yoGlk6gM6lL6rtPGX1wxHds9fBlF61PbY="
+      }
+    },
+    {
+      "path": "packages/conclave/public/e2ee-browser.js",
+      "bytes": 828887,
+      "sha256": {
+        "hex": "8eefecdae3aff062da47d86d51d30c32e6e68176db70194c0a10002f1b9c28fc",
+        "sri": "sha256-ju/s2uOv8GLaR9htUdMMMubmgXbbcBlMChAALxucKPw="
+      }
+    },
+    {
+      "path": "packages/conclave/public/attestation-browser.js",
+      "bytes": 740049,
+      "sha256": {
+        "hex": "02dafaff00d0cf68d783cc4969a5fca58d109bb36868fe54f294ab33b5e2e775",
+        "sri": "sha256-Atr6/wDQz2jXg8xJaaX8pY0Qm7NoaP5U8pSrM7Xi53U="
+      }
+    },
+    {
+      "path": "packages/conclave/public/app.css",
+      "bytes": 35698,
+      "sha256": {
+        "hex": "a0266d849565dd7f8f47506464f57639b10a5dbd2f973f194f282f64be831a07",
+        "sri": "sha256-oCZthJVl3X+PR1BkZPV2ObEKXb0vlz8ZTygvZL6DGgc="
+      }
+    },
+    {
+      "path": "packages/conclave/public/site.css",
+      "bytes": 2779,
+      "sha256": {
+        "hex": "a9fe52f03e79204fb3514c21de97a77da677e902414c623b75f93f99339eed26",
+        "sri": "sha256-qf5S8D55IE+zUUwh3penfaZ36QJBTGI7dfk/mTOe7SY="
+      }
+    }
+  ],
+  "source_files": [
+    {
+      "path": "packages/conclave/src/browser-e2ee-chat.ts",
+      "bytes": 9546,
+      "sha256": {
+        "hex": "5d768e3f395f4df2cf9e42909fef0a37d21f180179c9b2a5e3352ccbb5bf9296",
+        "sri": "sha256-XXaOPzlfTfLPnkKQn+8KN9IfGAF5ybKl4zUsy7W/kpY="
+      }
+    },
+    {
+      "path": "packages/conclave/src/browser-attestation.ts",
+      "bytes": 3895,
+      "sha256": {
+        "hex": "5bc2ba862df853bf18d009d31134569255b0a0dca395dd112aee4e99f7f65b6e",
+        "sri": "sha256-W8K6hi34U78Y0AnTETRWklWwoNyjld0RKu5Omff2W24="
+      }
+    },
+    {
+      "path": "packages/conclave/public/app.js",
+      "bytes": 68034,
+      "sha256": {
+        "hex": "ef7921e05cc99f62397f3135904e24c095c099904da92bf8e43a9aea0d13eb35",
+        "sri": "sha256-73kh4FzJn2I5fzE1kE4kwJXAmZBNqSv45Dqa6g0T6zU="
+      }
+    },
+    {
+      "path": "packages/conclave/public/verify.js",
+      "bytes": 12664,
+      "sha256": {
+        "hex": "f7db4114ab5ad76ca81a593a80cea52faaed3c65f5c311ddb3d7c1945eb53db6",
+        "sri": "sha256-99tBFKta12yoGlk6gM6lL6rtPGX1wxHds9fBlF61PbY="
+      }
+    },
+    {
+      "path": "packages/conclave/public/index.html",
+      "bytes": 8868,
+      "sha256": {
+        "hex": "dffcdf6afa389525563079906f0278d8e8ab27746935728f173c350dc2be146f",
+        "sri": "sha256-3/zfavo4lSVWMHmQbwJ42OirJ3RpNXKPFzw1DcK+FG8="
+      }
+    },
+    {
+      "path": "packages/conclave/public/verify.html",
+      "bytes": 3134,
+      "sha256": {
+        "hex": "8fa784667f2b58a77e4da2dc2c6b69ee9f379fb593e90a49fb601875b548fb51",
+        "sri": "sha256-j6eEZn8rWKd+TaLcLGtp7p83n7WT6QpJ+2AYdbVI+1E="
+      }
+    },
+    {
+      "path": "packages/conclave/public/app.css",
+      "bytes": 35698,
+      "sha256": {
+        "hex": "a0266d849565dd7f8f47506464f57639b10a5dbd2f973f194f282f64be831a07",
+        "sri": "sha256-oCZthJVl3X+PR1BkZPV2ObEKXb0vlz8ZTygvZL6DGgc="
+      }
+    },
+    {
+      "path": "packages/conclave/public/site.css",
+      "bytes": 2779,
+      "sha256": {
+        "hex": "a9fe52f03e79204fb3514c21de97a77da677e902414c623b75f93f99339eed26",
+        "sri": "sha256-qf5S8D55IE+zUUwh3penfaZ36QJBTGI7dfk/mTOe7SY="
+      }
+    },
+    {
+      "path": "scripts/generate-frontend-provenance.mjs",
+      "bytes": 2699,
+      "sha256": {
+        "hex": "8fae25ab6bdec58e5cfb229a9f9111e1e120471eadecfdd77e1cb5238e5188db",
+        "sri": "sha256-j64lq2vexY5c+yKan5ER4eEgRx6t7P3Xfhy1I45RiNs="
+      }
+    }
+  ]
+}

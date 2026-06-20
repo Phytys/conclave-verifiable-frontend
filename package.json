@@ -1,0 +1,21 @@
+{
+  "name": "conclave-verifiable-frontend",
+  "private": true,
+  "type": "module",
+  "description": "Public verification artifacts for Tao Conclave's browser E2EE frontend.",
+  "scripts": {
+    "sync:attestation-browser": "esbuild packages/conclave/src/browser-attestation.ts --format=iife --global-name=ConclaveAttestation --outfile=packages/conclave/public/attestation-browser.js --bundle --target=es2022",
+    "sync:e2ee-browser": "esbuild packages/conclave/src/browser-e2ee-chat.ts --format=iife --global-name=ConclaveE2eeChat --outfile=packages/conclave/public/e2ee-browser.js --bundle --target=es2022",
+    "sync:frontend-provenance": "node scripts/generate-frontend-provenance.mjs",
+    "build": "npm run sync:attestation-browser && npm run sync:e2ee-browser && npm run sync:frontend-provenance"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.1"
+  },
+  "dependencies": {
+    "@noble/ciphers": "^2.2.0",
+    "@noble/post-quantum": "^0.6.1",
+    "@phala/dcap-qvl": "^0.5.2",
+    "jose": "^6.2.3"
+  }
+}

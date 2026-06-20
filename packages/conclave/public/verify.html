@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Verify E2EE Receipt · Tao Conclave</title>
+  <link rel="stylesheet" href="/app.css" />
+  <link rel="stylesheet" href="/site.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="/attestation-browser.js"></script>
+</head>
+<body>
+  <nav class="site-nav">
+    <a class="brand" href="/">Tao Conclave</a>
+    <div class="nav-links nav-links-desktop">
+      <a href="/">Chat</a>
+      <a href="/verify.html" class="active">Verify</a>
+      <a href="/privacy">Privacy</a>
+    </div>
+  </nav>
+
+  <main class="verify-page">
+    <section class="verify-hero">
+      <p class="eyebrow">Browser E2EE receipt checker</p>
+      <h1>Check what your proof receipt says.</h1>
+      <p>
+        Paste the JSON from <strong>Verify this E2EE turn → Expert evidence → Copy raw evidence JSON</strong>.
+        This page explains it in plain language and recomputes the binding from the raw TDX quote in your browser.
+      </p>
+    </section>
+
+    <section class="verify-card">
+      <label for="receiptInput">Paste receipt JSON</label>
+      <textarea id="receiptInput" spellcheck="false" placeholder="{&#10;  &quot;schema&quot;: &quot;conclave.e2ee.attestation.v1&quot;,&#10;  ...&#10;}"></textarea>
+      <div class="verify-actions">
+        <button type="button" class="primary" id="verifyReceiptBtn">Check receipt</button>
+        <button type="button" class="secondary" id="sampleReceiptBtn">Load tiny sample</button>
+        <button type="button" class="secondary" id="clearReceiptBtn">Clear</button>
+      </div>
+    </section>
+
+    <section id="verifyResult" class="verify-result" hidden></section>
+
+    <section class="verify-card" id="frontendProvenance">
+      <h2>Frontend provenance</h2>
+      <p>
+        This checks the JavaScript and CSS currently served to your browser against Conclave's published
+        frontend hash manifest. This is a transparency check; independent proof requires comparing the same
+        hashes against public source or a separately mirrored release.
+      </p>
+      <div id="frontendProvenanceResult" class="provenance-result">Checking frontend hashes…</div>
+    </section>
+
+    <section class="verify-card">
+      <h2>For auditors and developers</h2>
+      <p>
+        Normal users can stop after the checks above pass. This command is for people who want to verify
+        the same receipt outside Conclave's website with the Chutes-documented Intel/NVIDIA attestation path:
+      </p>
+      <pre class="verify-command">pbpaste | python scripts/verify-conclave-receipt.py - --full</pre>
+      <p class="muted">
+        Full verification requires Chutes' documented Python dependencies:
+        <code>dcap-qvl</code>, <code>nv-attestation-sdk</code>, and <code>cryptography</code>.
+      </p>
+    </section>
+  </main>
+
+  <script src="/verify.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+
+# OS / editor noise
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Environment and deployment secrets
+.env
+.env.*
+!.env.example
+*.deploy.env
+.deploy.env
+
+# Private keys and credentials
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+credentials*.json
+service-account*.json
+
+# Local receipt verifier artifacts
+receipt*.json
+attestation_sdk.log
+verifier.log
+*.log
+.venv*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Build/test caches
+dist-repro-*/
+coverage/
+.nyc_output/
+.cache/
+.parcel-cache/
+.turbo/
+.npm/
+.pnpm-store/
