@@ -1,9 +1,9 @@
 {
   "schema": "conclave.frontend.provenance.v1",
-  "generated_at": "2026-06-20T16:26:51.859Z",
+  "generated_at": "2026-06-20T16:28:18.858Z",
   "purpose": "Hashes for the exact frontend assets served by Conclave. Users and reviewers can compare these hashes against independently obtained source/build artifacts.",
   "git": {
-    "commit": "5f67ec75fa90dcdcd75445f793c494e5ce6a950c",
+    "commit": "084edf393c5cb0ca4b3310fc3e5911ccd2313420",
     "branch": "main",
     "dirty": true
   },
@@ -22,10 +22,10 @@
   "served_assets": [
     {
       "path": "packages/conclave/public/index.html",
-      "bytes": 9073,
+      "bytes": 9006,
       "sha256": {
-        "hex": "7f5e9c9942ca155ae4288b4360d675578ea26a829a593b85af7ab187ec3e7a39",
-        "sri": "sha256-f16cmULKFVrkKItDYNZ1V46iaoKaWTuFr3qxh+w+ejk="
+        "hex": "ed26d2d079dcf509a5a675bc9c852c44cdd32ff4189622b798cccb299952c7e4",
+        "sri": "sha256-7SbS0Hnc9QmlpnW8nIUsRM3TL/QYliK3mMzLKZlSx+Q="
       }
     },
     {
@@ -120,10 +120,10 @@
     },
     {
       "path": "packages/conclave/public/index.html",
-      "bytes": 9073,
+      "bytes": 9006,
       "sha256": {
-        "hex": "7f5e9c9942ca155ae4288b4360d675578ea26a829a593b85af7ab187ec3e7a39",
-        "sri": "sha256-f16cmULKFVrkKItDYNZ1V46iaoKaWTuFr3qxh+w+ejk="
+        "hex": "ed26d2d079dcf509a5a675bc9c852c44cdd32ff4189622b798cccb299952c7e4",
+        "sri": "sha256-7SbS0Hnc9QmlpnW8nIUsRM3TL/QYliK3mMzLKZlSx+Q="
       }
     },
     {
