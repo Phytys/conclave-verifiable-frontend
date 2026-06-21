@@ -15,10 +15,8 @@ export interface NormalizedResponse {
   finishReason?: string;
   needsWebResearch?: boolean;
   needsWebResearchReason?: "current_data_required";
-  /** Brave-ready query drafted in the structured marker — not user prose. */
-  proposedWebResearchQuery?: string;
-  /** Reformulated Brave query after insufficient web synthesis — new confirmed crossing. */
-  proposedFollowupWebResearchQuery?: string;
+  /** Confirmable Web Research plan drafted by the private model. */
+  webResearchPlan?: WebResearchPlan;
   inputTokens?: number;
   outputTokens?: number;
   /** True when finalText is suitable for scoring and display. */
@@ -31,19 +29,42 @@ export interface NormalizedResponse {
   raw: unknown;
 }
 
+export type WebResearchAction =
+  | { kind: "search"; query: string }
+  | { kind: "fetch_url"; url: string };
+
+export interface WebResearchPlan {
+  question: string;
+  actions: WebResearchAction[];
+}
+
 const THINKING_RE = /<\/?(?:think|redacted_thinking)[^>]*>/gi;
 const PSEUDO_TOOL_CALL_RE = /^\s*[\w./-]+:tool_call\b/i;
-const NEEDS_WEB_RESEARCH_RE = /^\s*\[needs_web_research:current_data_required\]\s*(?:\r?\n)?/i;
-const PROPOSED_QUERY_RE = /^\s*\[proposed_query:([^\]\n]+)\]\s*(?:\r?\n)?/i;
-const PROPOSED_FOLLOWUP_QUERY_RE = /^\s*\[proposed_followup_query:([^\]\n]+)\]\s*(?:\r?\n)?/i;
-// Inline variants (unanchored): some models emit the marker mid/end body instead of as a
-// leading line. These control tokens must never survive into the user-visible answer, so we
-// sweep them from anywhere after the leading-position routing parse.
-const ANY_NEEDS_WEB_RESEARCH_RE = /\[needs_web_research:current_data_required\]/gi;
-const ANY_PROPOSED_QUERY_RE = /\[proposed_query:[^\]\n]+\]/gi;
-const ANY_PROPOSED_FOLLOWUP_QUERY_RE = /\[proposed_followup_query:[^\]\n]+\]/gi;
-const ANY_PROPOSED_QUERY_CAPTURE = /\[proposed_query:([^\]\n]+)\]/i;
-const ANY_PROPOSED_FOLLOWUP_QUERY_CAPTURE = /\[proposed_followup_query:([^\]\n]+)\]/i;
+// Some models occasionally typo the tag as web_research_research. Treat that as
+// the same plan shape so control text never leaks into the visible answer.
+const WEB_RESEARCH_PLAN_BLOCK_RE = /\[(web_research_(?:plan|research))\]([\s\S]*?)\[\/\1\]/i;
+const ANY_WEB_RESEARCH_PLAN_BLOCK_RE = /\[web_research_(?:plan|research)\][\s\S]*?\[\/web_research_(?:plan|research)\]/gi;
+
+const compact = (text: string) => String(text ?? "").replace(/\s+/g, " ").trim();
+
+function parseWebResearchPlanBlock(block: string): WebResearchPlan | undefined {
+  let question = "";
+  const actions: WebResearchAction[] = [];
+  for (const rawLine of block.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const match = line.match(/^(question|search|fetch_url)\s*:\s*(.+)$/i);
+    if (!match) continue;
+    const key = match[1].toLowerCase();
+    const value = compact(match[2]);
+    if (!value) continue;
+    if (key === "question" && !question) question = value;
+    if (key === "search") actions.push({ kind: "search", query: value });
+    if (key === "fetch_url") actions.push({ kind: "fetch_url", url: value });
+  }
+  if (!question || actions.length === 0) return undefined;
+  return { question, actions };
+}
 
 /**
  * Privacy-mode hinge parser — transport-agnostic, zero server deps.
@@ -64,45 +85,20 @@ const ANY_PROPOSED_FOLLOWUP_QUERY_CAPTURE = /\[proposed_followup_query:([^\]\n]+
  */
 export function parseWebResearchMarkerContent(content: string): {
   needsWebResearch: boolean;
-  proposedWebResearchQuery?: string;
-  proposedFollowupWebResearchQuery?: string;
+  webResearchPlan?: WebResearchPlan;
   body: string;
 } {
-  let rest = content;
-  const needsWebResearch = NEEDS_WEB_RESEARCH_RE.test(rest);
-  if (needsWebResearch) rest = rest.replace(NEEDS_WEB_RESEARCH_RE, "");
-  let proposedWebResearchQuery: string | undefined;
-  const proposedMatch = rest.match(PROPOSED_QUERY_RE);
-  if (proposedMatch) {
-    proposedWebResearchQuery = proposedMatch[1].trim();
-    rest = rest.slice(proposedMatch[0].length);
-  }
-  let proposedFollowupWebResearchQuery: string | undefined;
-  const followupMatch = rest.match(PROPOSED_FOLLOWUP_QUERY_RE);
-  if (followupMatch) {
-    proposedFollowupWebResearchQuery = followupMatch[1].trim();
-    rest = rest.slice(followupMatch[0].length);
-  }
-  // Defensive sweep: capture any marker the model placed inline (not as a leading line) so
-  // its query is still usable for the reformulation offer, then strip every marker token
-  // from the body. A leaked control token in user-visible prose is a North Star violation.
-  if (!proposedFollowupWebResearchQuery) {
-    const inlineFollowup = rest.match(ANY_PROPOSED_FOLLOWUP_QUERY_CAPTURE);
-    if (inlineFollowup) proposedFollowupWebResearchQuery = inlineFollowup[1].trim();
-  }
-  if (!proposedWebResearchQuery) {
-    const inlineProposed = rest.match(ANY_PROPOSED_QUERY_CAPTURE);
-    if (inlineProposed) proposedWebResearchQuery = inlineProposed[1].trim();
-  }
+  const match = content.match(WEB_RESEARCH_PLAN_BLOCK_RE);
+  const webResearchPlan = match ? parseWebResearchPlanBlock(match[2]) : undefined;
+  const needsWebResearch = !!webResearchPlan;
+  let rest = content
+    .replace(ANY_WEB_RESEARCH_PLAN_BLOCK_RE, "")
+    .replace(/\n{3,}/g, "\n\n");
   rest = rest
-    .replace(ANY_NEEDS_WEB_RESEARCH_RE, "")
-    .replace(ANY_PROPOSED_FOLLOWUP_QUERY_RE, "")
-    .replace(ANY_PROPOSED_QUERY_RE, "")
     .replace(/\n{3,}/g, "\n\n");
   return {
     needsWebResearch,
-    proposedWebResearchQuery: proposedWebResearchQuery || undefined,
-    proposedFollowupWebResearchQuery: proposedFollowupWebResearchQuery || undefined,
+    webResearchPlan,
     body: rest.trim(),
   };
 }
@@ -131,9 +127,8 @@ export function normalizeCompletion(raw: unknown): NormalizedResponse {
   const hadToolCallLeak = PSEUDO_TOOL_CALL_RE.test(cleanContent) || /\btool_call\b/i.test(cleanContent);
   const marker = parseWebResearchMarkerContent(cleanContent);
   const needsWebResearch = marker.needsWebResearch;
-  const proposedWebResearchQuery = marker.proposedWebResearchQuery;
-  const proposedFollowupWebResearchQuery = marker.proposedFollowupWebResearchQuery;
-  const finalText = marker.body;
+  const webResearchPlan = marker.webResearchPlan;
+  const finalText = marker.body || (webResearchPlan ? "This needs Web Research to answer with current sources." : "");
   const finishReason = choice.finish_reason as string | undefined;
 
   let failureType: FailureType = "none";
@@ -161,8 +156,7 @@ export function normalizeCompletion(raw: unknown): NormalizedResponse {
     finishReason,
     needsWebResearch,
     needsWebResearchReason: needsWebResearch ? "current_data_required" : undefined,
-    proposedWebResearchQuery,
-    proposedFollowupWebResearchQuery,
+    webResearchPlan,
     inputTokens: r?.usage?.prompt_tokens,
     outputTokens: r?.usage?.completion_tokens,
     usable,

@@ -166,13 +166,13 @@
 
   <dialog id="searchConfirmDialog" class="search-confirm-dialog">
     <h2>Search the web?</h2>
-    <p class="muted">
+    <p class="muted" id="searchConfirmWarning">
       This turn is not private. The query below will leave Conclave and be sent to Brave to retrieve sources. You can edit it first.
     </p>
     <textarea class="query-preview" id="searchQueryPreview" rows="2" spellcheck="false"></textarea>
-    <label class="search-session-skip">
-      <input type="checkbox" id="skipSearchConfirmSession" />
-      Don't ask again this session
+    <label class="search-session-skip" id="shortenWebWarningLabel">
+      <input type="checkbox" id="shortenWebWarningChat" />
+      Use the short warning for the rest of this chat
     </label>
     <div class="dialog-actions">
       <button type="button" id="cancelSearchSend" class="secondary">Cancel</button>

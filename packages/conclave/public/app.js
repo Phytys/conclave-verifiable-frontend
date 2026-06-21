@@ -1,6 +1,4 @@
 /** Tao Conclave — plain TEE chat, streaming UI, local history only. */
-import { resolveWebResearchOfferQuery, shouldAttachWebResearchOffer } from "./query-finalization.js";
-
 const $ = (sel) => document.querySelector(sel);
 const PRIVACY_STATUS = "Private";
 
@@ -10,7 +8,7 @@ const SAVE_KEY = "conclave_save_history";
 const PASSPHRASE_KEY = "conclave_passphrase";
 const PILOT_TOKEN_KEY = "conclave_pilot_token";
 const MAX_HISTORY_WEB_ANSWER_APPROX_CHARS = 2000;
-const NEEDS_WEB_RESEARCH_MARKER_RE = /^\s*\[needs_web_research:current_data_required\]\s*/i;
+const WEB_RESEARCH_PLAN_BLOCK_RE = /\[web_research_plan\][\s\S]*?\[\/web_research_plan\]/gi;
 
 const NEVER_SUGGEST_SEARCH_KEY = "conclave_never_suggest_search";
 
@@ -23,7 +21,8 @@ let currentChatId = null;
 let chatMessages = [];
 let timerHandle = null;
 let searchConfirmResolve = null;
-let skipSearchConfirmForSession = false;
+let webResearchWarningMutedForChat = false;
+let sendInFlight = false;
 
 function saveHistoryEnabled() {
   return localStorage.getItem(SAVE_KEY) === "true";
@@ -124,9 +123,23 @@ function formatElapsed(startedAt) {
   return `${m}:${String(s % 60).padStart(2, "0")}`;
 }
 
+function turnTotalMs(turn, result) {
+  return turn?.timing?.totalMs || turn?.elapsedMs || result?.latencyMs;
+}
+
+function renderTimingDetail(turn, result) {
+  const total = turnTotalMs(turn, result);
+  const firstToken = turn?.timing?.firstTokenMs;
+  const modelLatency = result?.latencyMs;
+  const firstTokenText = firstToken ? formatMs(firstToken) : "—";
+  const totalText = total ? formatMs(total) : "—";
+  const modelText = modelLatency ? ` · model ${formatMs(modelLatency)}` : "";
+  return `<li>Timing: first visible token ${escapeHtml(firstTokenText)} · total ${escapeHtml(totalText)}${escapeHtml(modelText)}</li>`;
+}
+
 function renderMarkdown(text) {
   if (!text) return "";
-  text = String(text).replace(NEEDS_WEB_RESEARCH_MARKER_RE, "").trimStart();
+  text = String(text).replace(WEB_RESEARCH_PLAN_BLOCK_RE, "").trimStart();
   if (typeof marked !== "undefined") {
     try {
       return marked.parse(text, { breaks: true, gfm: true });
@@ -151,19 +164,26 @@ function confirmedBraveQueryForTurn(turn) {
   return typeof q === "string" ? q.trim() : "";
 }
 
+function webResearchPlanForTurn(turn) {
+  return turn?.reply?.webResearchPlan && Array.isArray(turn.reply.webResearchPlan.actions)
+    ? turn.reply.webResearchPlan
+    : null;
+}
+
 function proposedQueryForTurn(turn) {
-  const router = turn.search?.router;
-  const confirmedBrave = confirmedBraveQueryForTurn(turn);
-  const resolution = resolveWebResearchOfferQuery({
-    modelDraft: turn.draftedSearchQuery || turn.reply?.proposedWebResearchQuery,
-    confirmedBraveQuery: confirmedBrave,
-    routerProposedQuery: router?.proposedQuery,
-    searchProposedQuery: turn.search?.proposedQuery,
-    webBoundaryCrossed: turn.search?.webBoundaryCrossed,
-    needsWebResearch: turn.reply?.needsWebResearch,
-    userMessage: turn.user,
-  });
-  return resolution?.outcome === "query" ? resolution.query : "";
+  const routerSearch = turn.search?.router?.proposedActions?.find?.((action) => action.kind === "search");
+  if (routerSearch?.query) return routerSearch.query;
+  const planSearch = webResearchPlanForTurn(turn)?.actions?.find((action) => action.kind === "search");
+  if (planSearch?.query) return planSearch.query;
+  return "";
+}
+
+function proposedActionsForTurn(turn) {
+  if (Array.isArray(turn.search?.router?.proposedActions) && turn.search.router.proposedActions.length) {
+    return turn.search.router.proposedActions;
+  }
+  const plan = webResearchPlanForTurn(turn);
+  return plan?.actions?.length ? plan.actions : [];
 }
 
 function turnSearchOfferActive(turn) {
@@ -171,22 +191,16 @@ function turnSearchOfferActive(turn) {
   const searchSuggested = router?.action === "search";
   const needsWeb = !!turn.reply?.needsWebResearch;
   const boundaryStayedPrivate = !turn.search?.webBoundaryCrossed && !turn.search?.braveQuerySent;
-  return (searchSuggested || needsWeb) && boundaryStayedPrivate && !!proposedQueryForTurn(turn);
-}
-
-function renderReformulationOffer(turn, turnIndex) {
-  const offer = turn.search?.reformulationOffer;
-  if (!offer?.proposedQuery || turn.search?.reformulationUsed) return "";
-  return `<p class="search-note">The results did not establish an answer. You can search again with a refined query.</p><p class="search-note"><button type="button" class="secondary reformulation-offer-btn" data-turn-index="${turnIndex}">Search with refined query</button></p>`;
+  return (searchSuggested || needsWeb) && boundaryStayedPrivate && proposedActionsForTurn(turn).length > 0;
 }
 
 function renderSearchOffer(turn, turnIndex) {
   const router = turn.search?.router;
-  const proposedQuery = proposedQueryForTurn(turn);
+  const proposedActions = proposedActionsForTurn(turn);
   const searchSuggested = router?.action === "search";
   const needsWeb = !!turn.reply?.needsWebResearch;
   const boundaryStayedPrivate = !turn.search?.webBoundaryCrossed && !turn.search?.braveQuerySent;
-  if ((!searchSuggested && !needsWeb) || !boundaryStayedPrivate || !proposedQuery) return "";
+  if ((!searchSuggested && !needsWeb) || !boundaryStayedPrivate || !proposedActions.length) return "";
   const declined = !!turn.search?.searchDeclined;
   const note = declined
     ? "<p class=\"search-note\">Search cancelled — private answer only. Nothing was sent to the web.</p>"
@@ -222,7 +236,7 @@ function renderTurnFooter(turn) {
   const resolvedTransport = turn.resolvedTransport || turn.transport || result?.transport || "tee";
   const selectedTransport = turn.selectedTransport || turn.transport || resolvedTransport;
   const model = turnModelLabel(turn, result);
-  const latency = formatMs(turn.elapsedMs || result?.latencyMs);
+  const latency = formatMs(turnTotalMs(turn, result));
   const braveQuerySent = !!(turn.search?.braveQuerySent || turn.search?.webBoundaryCrossed || turn.search?.attempted);
   const webSourcesRetrieved = !!(
     turn.search?.webSourcesRetrieved ||
@@ -279,7 +293,7 @@ function renderTurnFooter(turn) {
         <li>Client attestation: ${escapeHtml(result?.attestationVerified ? "verified by client" : "not verified in browser")}</li>
         <li>Server storage: none</li>
         <li>Retries: ${escapeHtml(result?.retryCount ?? 0)}</li>
-        <li>Latency: ${escapeHtml((turn.elapsedMs || result?.latencyMs) ?? "—")} ms</li>
+        ${renderTimingDetail(turn, result)}
         ${sources}
       </ul>
     </details>`;
@@ -511,12 +525,8 @@ function renderTurn(turn) {
       ? `<p class="search-note">Response interrupted after partial output. Here's what arrived; retry to continue or switch models.</p>`
       : "";
     const webResearchNudge = renderSearchOffer(turn, chatMessages.indexOf(turn));
-    const reformulationNudge =
-      turn.search?.webBoundaryCrossed && !turn.reply?.needsWebResearch
-        ? renderReformulationOffer(turn, chatMessages.indexOf(turn))
-        : "";
     assistant = `<div class="msg-assistant">
-      <div class="single-reply md-body">${failed ? `<p class="error">${escapeHtml(turn.reply.failureReason || "failed")}</p>` : `${interruptedNote}${renderMarkdown(turn.reply.text)}${webResearchNudge}${reformulationNudge}`}</div>
+      <div class="single-reply md-body">${failed ? `<p class="error">${escapeHtml(turn.reply.failureReason || "failed")}</p>` : `${interruptedNote}${renderMarkdown(turn.reply.text)}${webResearchNudge}`}</div>
       ${renderE2eeProof(turn, chatMessages.indexOf(turn))}
       ${renderTurnFooter(turn)}
     </div>`;
@@ -549,12 +559,6 @@ function renderConversation() {
       if (Number.isFinite(idx)) retryWebSearchForTurn(idx);
     });
   });
-  $("#conversation").querySelectorAll(".reformulation-offer-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const idx = Number.parseInt(btn.dataset.turnIndex ?? "", 10);
-      if (Number.isFinite(idx)) retryReformulationSearchForTurn(idx);
-    });
-  });
   const conv = $("#conversation");
   conv.scrollTop = conv.scrollHeight;
 }
@@ -579,6 +583,12 @@ function startProgressTimer(turn) {
     if (!turn.pending) {
       stopProgressTimer();
       return;
+    }
+    const startedAt = turn.progress?.startedAt || turn.timing?.startedAt;
+    if (startedAt) {
+      document.querySelectorAll(".progress-elapsed").forEach((el) => {
+        el.textContent = `${formatElapsed(startedAt)} elapsed`;
+      });
     }
     renderConversation();
   }, 1000);
@@ -700,17 +710,31 @@ function closeSearchConfirm(confirmed) {
   resolve?.(confirmed);
 }
 
+function updateSearchConfirmCopy({ multiAction = false } = {}) {
+  const note = $("#searchConfirmWarning");
+  if (note) {
+    note.textContent = webResearchWarningMutedForChat
+      ? "Review and approve the exact Web Research action before anything leaves Conclave."
+      : multiAction
+        ? "This turn is not private. Each action below will leave Conclave to retrieve sources. You can edit them first."
+        : "This turn is not private. The query below will leave Conclave and be sent to Brave to retrieve sources. You can edit it first.";
+  }
+  const label = $("#shortenWebWarningLabel");
+  if (label) {
+    label.style.display = webResearchWarningMutedForChat ? "none" : "";
+  }
+}
+
 function confirmWebSearch(query, opts = {}) {
-  const mustConfirm = opts.confirmationRequired || opts.queryUsesContext || opts.queryDiffersFromRawUserText;
-  if (skipSearchConfirmForSession && !mustConfirm) return Promise.resolve(query);
   const dialog = $("#searchConfirmDialog");
   if (!dialog) return Promise.resolve(window.confirm(`Send this query to Brave Search?\n\n${query}`) ? query : null);
   const title = dialog.querySelector("h2");
   if (title) title.textContent = "Search the web?";
+  updateSearchConfirmCopy({ multiAction: false });
   const preview = $("#searchQueryPreview");
   preview.value = query;
-  const skip = $("#skipSearchConfirmSession");
-  if (skip) skip.checked = false;
+  const shorten = $("#shortenWebWarningChat");
+  if (shorten) shorten.checked = webResearchWarningMutedForChat;
   if (searchConfirmResolve) closeSearchConfirm(null);
   return new Promise((resolve) => {
     searchConfirmResolve = (confirmed) => {
@@ -723,8 +747,64 @@ function confirmWebSearch(query, opts = {}) {
         resolve(null);
         return;
       }
-      if (!mustConfirm && $("#skipSearchConfirmSession")?.checked) skipSearchConfirmForSession = true;
+      if ($("#shortenWebWarningChat")?.checked) webResearchWarningMutedForChat = true;
       resolve(edited);
+    };
+    dialog.showModal();
+    preview?.focus();
+    preview?.select();
+  });
+}
+
+function actionLine(action) {
+  if (action?.kind === "fetch_url") return `fetch_url: ${action.url || ""}`;
+  return `search: ${action?.query || ""}`;
+}
+
+function parseActionLines(text) {
+  return String(text ?? "")
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const m = line.match(/^(search|fetch_url)\s*:\s*(.+)$/i);
+      if (!m) return { kind: "search", query: line };
+      return m[1].toLowerCase() === "fetch_url"
+        ? { kind: "fetch_url", url: m[2].trim() }
+        : { kind: "search", query: m[2].trim() };
+    })
+    .filter((action) => (action.kind === "fetch_url" ? action.url : action.query));
+}
+
+async function confirmWebResearchActions(actions, opts = {}) {
+  const normalized = Array.isArray(actions) && actions.length ? actions : [{ kind: "search", query: opts.query || "" }];
+  if (normalized.length === 1 && normalized[0]?.kind === "search") {
+    const edited = await confirmWebSearch(normalized[0].query, opts);
+    return edited ? [{ kind: "search", query: edited }] : null;
+  }
+  const dialog = $("#searchConfirmDialog");
+  if (!dialog) {
+    return window.confirm(`Send these Web Research actions?\n\n${normalized.map(actionLine).join("\n")}`)
+      ? normalized
+      : null;
+  }
+  const title = dialog.querySelector("h2");
+  if (title) title.textContent = "Use Web Research?";
+  updateSearchConfirmCopy({ multiAction: true });
+  const preview = $("#searchQueryPreview");
+  preview.value = normalized.map(actionLine).join("\n");
+  const shorten = $("#shortenWebWarningChat");
+  if (shorten) shorten.checked = webResearchWarningMutedForChat;
+  if (searchConfirmResolve) closeSearchConfirm(null);
+  return new Promise((resolve) => {
+    searchConfirmResolve = (confirmed) => {
+      if (!confirmed) {
+        resolve(null);
+        return;
+      }
+      const edited = parseActionLines($("#searchQueryPreview")?.value);
+      if ($("#shortenWebWarningChat")?.checked) webResearchWarningMutedForChat = true;
+      resolve(edited.length ? edited : null);
     };
     dialog.showModal();
     preview?.focus();
@@ -879,11 +959,14 @@ function newChat() {
   currentChatId = crypto.randomUUID();
   chatMessages = [];
   webTouched = false;
+  webResearchWarningMutedForChat = false;
   renderConversation();
   updateWebTouchedChip();
 }
 
 function initProgress(turn, modelIds, consensus) {
+  const startedAt = Date.now();
+  turn.timing = { startedAt };
   const modelsMeta = modelIds.map((id) => ({
     label: modelLabel(id),
     modelId: id,
@@ -891,7 +974,7 @@ function initProgress(turn, modelIds, consensus) {
     text: "",
   }));
   turn.progress = {
-    startedAt: Date.now(),
+    startedAt,
     phase: modelIds.length === 1 ? "single" : "minds",
     single: modelIds.length === 1 ? { ...modelsMeta[0], state: "queued" } : null,
     minds: modelIds.length > 1 ? modelsMeta : [],
@@ -902,6 +985,7 @@ function initProgress(turn, modelIds, consensus) {
 function handleStreamEvent(turn, event, data) {
   const p = turn.progress;
   if (!p) return;
+  const startedAt = turn.timing?.startedAt || p.startedAt || Date.now();
 
   switch (event) {
     case "phase":
@@ -925,6 +1009,13 @@ function handleStreamEvent(turn, event, data) {
       if (data.role === "consensus" && p.consensus) p.consensus.state = "reasoning";
       break;
     case "first_token":
+      if (!turn.timing?.firstTokenMs) {
+        turn.timing = {
+          ...(turn.timing || {}),
+          startedAt,
+          firstTokenMs: Math.max(0, Date.now() - startedAt),
+        };
+      }
       if (data.role === "single" && p.single) p.single.state = "streaming";
       if (data.role === "mind" && p.minds[data.index]) p.minds[data.index].state = "streaming";
       if (data.role === "consensus" && p.consensus) p.consensus.state = "streaming";
@@ -959,10 +1050,6 @@ function handleStreamEvent(turn, event, data) {
       if (p.consensus) p.consensus.state = data.result?.failed ? "failed" : "done";
       break;
     case "done":
-      if (data.reply?.proposedWebResearchQuery?.trim() && !turn.draftedSearchQuery) {
-        turn.draftedSearchQuery = data.reply.proposedWebResearchQuery.trim();
-      }
-      const reformulationUsed = turn.search?.reformulationUsed;
       Object.assign(turn, {
         pending: false,
         ...data,
@@ -970,11 +1057,8 @@ function handleStreamEvent(turn, event, data) {
         results: data.results,
         consensus: data.consensus,
       });
-      if (reformulationUsed && turn.search && typeof turn.search === "object") {
-        turn.search.reformulationUsed = true;
-      }
-      if (!turn.draftedSearchQuery && data.reply?.proposedWebResearchQuery?.trim()) {
-        turn.draftedSearchQuery = data.reply.proposedWebResearchQuery.trim();
+      if (!turn.draftedSearchQuery && data.reply?.webResearchPlan?.actions?.length) {
+        turn.draftedSearchQuery = data.reply.webResearchPlan.actions.map(actionLine).join("\n");
       }
       const braveQ = confirmedBraveQueryForTurn(turn);
       if (braveQ) turn.draftedSearchQuery = braveQ;
@@ -982,10 +1066,20 @@ function handleStreamEvent(turn, event, data) {
         webTouched = true;
         updateWebTouchedChip();
       }
+      turn.timing = {
+        ...(turn.timing || {}),
+        startedAt,
+        totalMs: Math.max(0, Date.now() - startedAt),
+      };
       turn.progress = null;
       break;
     case "error":
       turn.pending = false;
+      turn.timing = {
+        ...(turn.timing || {}),
+        startedAt,
+        totalMs: Math.max(0, Date.now() - startedAt),
+      };
       turn.progress = null;
       turn.error = data.error || "Stream error";
       if (data.search) turn.search = data.search;
@@ -1006,29 +1100,7 @@ function historyForRequest() {
   return buildChatHistory();
 }
 
-function turnConsumesWebResearchOffer(turn) {
-  if (!turn) return false;
-  if (turn.error) return true;
-  if (turn.reply?.failed || turn.reply?.transportFailed) return true;
-  return false;
-}
-
-function consumePendingWebResearchOffer(history) {
-  for (let i = history.length - 1; i >= 0; i--) {
-    const entry = history[i];
-    if (entry.role === "assistant" && (entry.webResearchOffer || entry.webResearchOfferConsumed)) {
-      delete entry.webResearchOffer;
-      entry.webResearchOfferConsumed = true;
-      return;
-    }
-  }
-}
-
 function appendCompletedTurnToHistory(history, turn) {
-  if (turnConsumesWebResearchOffer(turn)) {
-    consumePendingWebResearchOffer(history);
-    return;
-  }
   if (typeof turn.user === "string" && turn.user.trim()) history.push({ role: "user", content: turn.user });
   let assistantText = "";
   if (turn.reply && !turn.reply.failed && typeof turn.reply.text === "string") {
@@ -1047,7 +1119,6 @@ function appendCompletedTurnToHistory(history, turn) {
   }
   if (assistantText.trim()) {
     const assistantTurn = { role: "assistant", content: assistantText, source };
-    attachWebResearchOffer(assistantTurn, turn);
     history.push(assistantTurn);
   }
 }
@@ -1060,36 +1131,6 @@ function buildChatHistory(upToIndex = chatMessages.length) {
     appendCompletedTurnToHistory(history, turn);
   }
   return history;
-}
-
-function attachWebResearchOffer(assistantTurn, turn) {
-  const confirmedBrave = confirmedBraveQueryForTurn(turn);
-  const resolution = resolveWebResearchOfferQuery({
-    modelDraft: turn.draftedSearchQuery || turn.reply?.proposedWebResearchQuery,
-    confirmedBraveQuery: confirmedBrave,
-    routerProposedQuery: turn.search?.router?.proposedQuery,
-    searchProposedQuery: turn.search?.proposedQuery,
-    webBoundaryCrossed: turn.search?.webBoundaryCrossed,
-    needsWebResearch: turn.reply?.needsWebResearch,
-    userMessage: turn.user,
-  });
-  if (
-    !shouldAttachWebResearchOffer(resolution, {
-      needsWebResearch: turn.reply?.needsWebResearch,
-      searchDeclined: turn.search?.searchDeclined,
-      routerSearchAction: turn.search?.router?.action,
-      webBoundaryCrossed: turn.search?.webBoundaryCrossed,
-      confirmedBraveQuery: confirmedBrave,
-    })
-  ) {
-    return;
-  }
-  if (resolution?.outcome !== "query") return;
-  assistantTurn.webResearchOffer = {
-    proposedQuery: resolution.query,
-    reason: turn.reply?.needsWebResearchReason || "current_data_required",
-  };
-  if (confirmedBrave) assistantTurn.webResearchConfirmedQuery = confirmedBrave;
 }
 
 async function chatStream(body, onEvent) {
@@ -1126,6 +1167,16 @@ async function chatStream(body, onEvent) {
 }
 
 async function sendMessage() {
+  if (sendInFlight) return;
+  sendInFlight = true;
+  try {
+    await sendMessageOnce();
+  } finally {
+    sendInFlight = false;
+  }
+}
+
+async function sendMessageOnce() {
   const text = $("#messageInput").value.trim();
   if (!text) return;
 
@@ -1137,150 +1188,8 @@ async function sendMessage() {
   const minds = 1;
   const consensus = false;
   const transport = selectedTransport === "e2ee" ? "e2ee" : "tee";
-  let effectiveSearch = false;
-  let confirmedQueryString = text;
-  let proposedQueryForTelemetry = undefined;
-  let reformulationUsedForTelemetry = false;
-  let userConfirmedConstructedQuery = false;
-  let searchDeclinedMeta = null;
   const history = historyForRequest();
-  let preflight = null;
-  const shouldPreflight = transport !== "e2ee" && !!config.search?.enabled && !neverSuggestSearch();
-  if (shouldPreflight) {
-    try {
-      preflight = await api("/api/search/preflight", { message: text, history });
-    } catch {
-      preflight = null;
-    }
-  }
-  if (shouldPreflight && !preflight) {
-    setStatus("error", "Could not prepare web search. Nothing was sent to the web.");
-    return;
-  }
-  if (preflight?.router?.action === "clarify") {
-    const modelId = models[0];
-    const turn = {
-      user: text,
-      pending: false,
-      minds: 1,
-      models,
-      consensus: false,
-      selectedTransport: transport,
-      resolvedTransport: transport,
-      transport,
-      search: {
-        requested: false,
-        performed: false,
-        braveQuerySent: false,
-        webBoundaryCrossed: false,
-        webSourcesRetrieved: false,
-        webSynthesisSucceeded: false,
-        router: preflight.router,
-        provider: "Brave",
-        results: [],
-        queries: [],
-      },
-      reply: {
-        modelId,
-        modelLabel: modelLabel(modelId),
-        text: preflight.message || "I need one clarification before searching the web. What exactly should I search for?",
-        failed: false,
-        transportFailed: false,
-        latencyMs: 0,
-        retryCount: 0,
-        transport,
-        tier: "Confidential TEE",
-        attestationVerified: false,
-        serverStorage: "none",
-      },
-      elapsedMs: 0,
-    };
-    chatMessages.push(turn);
-    $("#messageInput").value = "";
-    renderConversation();
-    setStatus("idle", "Clarification needed. Nothing was sent to the web.");
-    $("#messageInput")?.focus();
-    await saveCurrentChat();
-    return;
-  }
-  if (preflight?.quotaExceeded && preflight.searchWorthy) {
-    const modelId = models[0];
-    const turn = {
-      user: text,
-      pending: false,
-      minds: 1,
-      models,
-      consensus: false,
-      selectedTransport: transport,
-      resolvedTransport: transport,
-      transport,
-      search: {
-        requested: true,
-        performed: false,
-        braveQuerySent: false,
-        webBoundaryCrossed: false,
-        webSourcesRetrieved: false,
-        webSynthesisSucceeded: false,
-        blocked: false,
-        quotaExceeded: true,
-        quota: preflight.quota,
-        provider: "Brave",
-        results: [],
-        queries: [],
-      },
-      reply: {
-        modelId,
-        modelLabel: modelLabel(modelId),
-        text: preflight.message || "You've used your free web searches for today.\n\nPrivate chat is still open.",
-        failed: false,
-        transportFailed: false,
-        latencyMs: 0,
-        retryCount: 0,
-        transport,
-        tier: "Confidential TEE",
-        attestationVerified: false,
-        serverStorage: "none",
-      },
-      elapsedMs: 0,
-    };
-    chatMessages.push(turn);
-    $("#messageInput").value = "";
-    renderConversation();
-    setStatus("idle", "Web search resets tomorrow. Private chat is still open.");
-    $("#messageInput")?.focus();
-    await saveCurrentChat();
-    return;
-  }
-  if (preflight?.router?.action === "search" && !preflight.identityQuestion && !preflight.rawUserTextWasUsedAsQuery) {
-    const proposedQuery = preflight.proposedQuery || text;
-    proposedQueryForTelemetry = preflight.proposedQuery || undefined;
-    const editedQuery = await confirmWebSearch(proposedQuery, {
-      confirmationRequired: preflight.confirmationRequired,
-      queryUsesContext: preflight.queryUsesContext,
-      queryDiffersFromRawUserText: preflight.queryDiffersFromRawUserText,
-    });
-    if (editedQuery) {
-      effectiveSearch = true;
-      confirmedQueryString = editedQuery;
-      userConfirmedConstructedQuery = true;
-    } else {
-      searchDeclinedMeta = {
-        requested: false,
-        searchDeclined: true,
-        performed: false,
-        braveQuerySent: false,
-        webBoundaryCrossed: false,
-        webSourcesRetrieved: false,
-        webSynthesisSucceeded: false,
-        router: preflight.router,
-        proposedQuery: preflight.proposedQuery,
-        provider: "Brave",
-        results: [],
-        queries: [],
-      };
-    }
-  }
-  if (transport === "e2ee" && !effectiveSearch) {
+  if (transport === "e2ee") {
     await executeBrowserE2eeTurn({
       text,
       models,
@@ -1296,12 +1205,11 @@ async function sendMessage() {
     consensus,
     transport,
     history,
-    effectiveSearch,
-    confirmedQueryString,
-    proposedQuery: proposedQueryForTelemetry,
-    reformulationUsed: reformulationUsedForTelemetry,
-    userConfirmedConstructedQuery,
-    searchDeclinedMeta,
+    effectiveSearch: false,
+    confirmedQueryString: text,
+    confirmedActions: undefined,
+    userConfirmedConstructedQuery: false,
+    searchDeclinedMeta: null,
     clearInput: true,
   });
 }
@@ -1310,69 +1218,21 @@ function historyBeforeIndex(turnIndex) {
   return buildChatHistory(turnIndex);
 }
 
-async function retryReformulationSearchForTurn(turnIndex) {
+function isAssentLikeMessage(text) {
+  return /^(both|do it|try again|yes|yes please|yeah|yep|ok|okay|please do|go ahead|ja|ja tack)$/i.test(
+    String(text ?? "").trim(),
+  );
+}
+
+function webResearchQuestionForTurn(turnIndex) {
   const turn = chatMessages[turnIndex];
-  if (!turn || turn.pending) return;
-  const offer = turn.search?.reformulationOffer;
-  if (!offer?.proposedQuery || turn.search?.reformulationUsed) {
-    setStatus("error", "A refined search is not available for this turn.");
-    return;
+  const current = String(turn?.user ?? "").trim();
+  if (!isAssentLikeMessage(current)) return current;
+  for (let i = turnIndex - 1; i >= 0; i--) {
+    const previous = String(chatMessages[i]?.user ?? "").trim();
+    if (previous && !isAssentLikeMessage(previous)) return previous;
   }
-  const editedQuery = await confirmWebSearch(offer.proposedQuery, {
-    confirmationRequired: true,
-    queryUsesContext: true,
-    queryDiffersFromRawUserText: offer.proposedQuery !== String(turn.user ?? "").trim(),
-  });
-  if (!editedQuery) return;
-  turn.draftedSearchQuery = editedQuery;
-  turn.pending = true;
-  turn.error = null;
-  turn.reply = null;
-  turn.search = { ...turn.search, reformulationUsed: true };
-  initProgress(turn, turn.models || selectedModelIds.slice(0, 1), false);
-  renderConversation();
-  $("#sendBtn").disabled = true;
-  setStatus("busy", "Searching the web…");
-  try {
-    await chatStream(
-      {
-        message: turn.user,
-        confirmedQueryString: editedQuery,
-        proposedQuery: offer.proposedQuery,
-        reformulationUsed: true,
-        userConfirmedConstructedQuery: true,
-        history: historyBeforeIndex(turnIndex),
-        models: turn.models || selectedModelIds.slice(0, 1),
-        consensus: false,
-        transport: turn.transport || "tee",
-        search: true,
-      },
-      (event, data) => {
-        handleStreamEvent(turn, event, data);
-        if (event === "delta") return;
-        if (event === "done" || event === "error") {
-          stopProgressTimer();
-          renderConversation();
-        } else if (["phase", "single_start", "single_done"].includes(event)) {
-          renderConversation();
-        }
-      },
-    );
-    if (turn.pending) {
-      turn.pending = false;
-      turn.error = turn.error || "Connection closed before completion";
-    }
-  } catch (e) {
-    turn.pending = false;
-    turn.progress = null;
-    turn.error = e.message;
-    setStatus("error", e.message);
-  }
-  stopProgressTimer();
-  renderConversation();
-  $("#sendBtn").disabled = false;
-  if (!turn.error) setStatus("idle", PRIVACY_STATUS);
-  await saveCurrentChat();
+  return current;
 }
 
 async function retryWebSearchForTurn(turnIndex) {
@@ -1383,15 +1243,20 @@ async function retryWebSearchForTurn(turnIndex) {
     return;
   }
   const router = turn.search?.router;
+  const proposedActions = proposedActionsForTurn(turn);
   const proposedQuery = proposedQueryForTurn(turn);
-  const editedQuery = await confirmWebSearch(proposedQuery, {
+  const proposedQuestion = webResearchQuestionForTurn(turnIndex) || webResearchPlanForTurn(turn)?.question;
+  const editedActions = await confirmWebResearchActions(proposedActions, {
     confirmationRequired: router?.confirmationRequired !== false,
     queryUsesContext: router?.queryUsesContext ?? false,
-    queryDiffersFromRawUserText:
-      router?.queryDiffersFromRawUserText ?? proposedQuery !== String(turn.user ?? "").trim(),
+    queryDiffersFromRawUserText: router?.queryDiffersFromRawUserText ?? true,
+    query: proposedQuery,
   });
-  if (!editedQuery) return;
-  turn.draftedSearchQuery = editedQuery;
+  if (!editedActions) return;
+  const confirmedQueryString = editedActions
+    .map((action) => (action.kind === "fetch_url" ? `fetch_url:${action.url}` : `search:${action.query}`))
+    .join("\n");
+  turn.draftedSearchQuery = confirmedQueryString;
   turn.pending = true;
   turn.error = null;
   turn.reply = null;
@@ -1399,13 +1264,15 @@ async function retryWebSearchForTurn(turnIndex) {
   initProgress(turn, turn.models || selectedModelIds.slice(0, 1), false);
   renderConversation();
   $("#sendBtn").disabled = true;
+  startProgressTimer(turn);
   setStatus("busy", "Searching the web…");
   try {
     await chatStream(
       {
         message: turn.user,
-        confirmedQueryString: editedQuery,
-        proposedQuery,
+        confirmedQueryString,
+        confirmedActions: editedActions,
+        webResearchQuestion: proposedQuestion,
         userConfirmedConstructedQuery: true,
         history: historyBeforeIndex(turnIndex),
         models: turn.models || selectedModelIds.slice(0, 1),
@@ -1451,8 +1318,7 @@ async function executeChatTurn(opts) {
     history,
     effectiveSearch,
     confirmedQueryString,
-    proposedQuery,
-    reformulationUsed,
+    confirmedActions,
     userConfirmedConstructedQuery,
     searchDeclinedMeta,
     clearInput,
@@ -1480,8 +1346,7 @@ async function executeChatTurn(opts) {
       {
         message: text,
         confirmedQueryString: effectiveSearch ? confirmedQueryString : undefined,
-        proposedQuery: effectiveSearch ? proposedQuery : undefined,
-        reformulationUsed: effectiveSearch && reformulationUsed ? true : undefined,
+        confirmedActions: effectiveSearch ? confirmedActions : undefined,
         userConfirmedConstructedQuery,
         history,
         models,

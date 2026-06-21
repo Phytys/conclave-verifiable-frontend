@@ -13769,15 +13769,15 @@ var ConclaveE2eeChat = (() => {
       BasePoint.prototype.encodeCompressed = function encodeCompressed(enc) {
         return this.encode(enc, true);
       };
-      BasePoint.prototype._encode = function _encode(compact) {
+      BasePoint.prototype._encode = function _encode(compact2) {
         var len = this.curve.p.byteLength();
         var x = this.getX().toArray("be", len);
-        if (compact)
+        if (compact2)
           return [this.getY().isEven() ? 2 : 3].concat(x);
         return [4].concat(x, this.getY().toArray("be", len));
       };
-      BasePoint.prototype.encode = function encode2(enc, compact) {
-        return utils.encode(this._encode(compact), enc);
+      BasePoint.prototype.encode = function encode2(enc, compact2) {
+        return utils.encode(this._encode(compact2), enc);
       };
       BasePoint.prototype.precompute = function precompute(power) {
         if (this.precomputed)
@@ -16079,16 +16079,16 @@ var ConclaveE2eeChat = (() => {
           return { result: false, reason: "Public key * N != O" };
         return { result: true, reason: null };
       };
-      KeyPair.prototype.getPublic = function getPublic(compact, enc) {
-        if (typeof compact === "string") {
-          enc = compact;
-          compact = null;
+      KeyPair.prototype.getPublic = function getPublic(compact2, enc) {
+        if (typeof compact2 === "string") {
+          enc = compact2;
+          compact2 = null;
         }
         if (!this.pub)
           this.pub = this.ec.g.mul(this.priv);
         if (!enc)
           return this.pub;
-        return this.pub.encode(enc, compact);
+        return this.pub.encode(enc, compact2);
       };
       KeyPair.prototype.getPrivate = function getPrivate(enc) {
         if (enc === "hex")
@@ -23172,43 +23172,36 @@ ${pckCertChain}`;
   // lib/normalize.ts
   var THINKING_RE = /<\/?(?:think|redacted_thinking)[^>]*>/gi;
   var PSEUDO_TOOL_CALL_RE = /^\s*[\w./-]+:tool_call\b/i;
-  var NEEDS_WEB_RESEARCH_RE = /^\s*\[needs_web_research:current_data_required\]\s*(?:\r?\n)?/i;
-  var PROPOSED_QUERY_RE = /^\s*\[proposed_query:([^\]\n]+)\]\s*(?:\r?\n)?/i;
-  var PROPOSED_FOLLOWUP_QUERY_RE = /^\s*\[proposed_followup_query:([^\]\n]+)\]\s*(?:\r?\n)?/i;
-  var ANY_NEEDS_WEB_RESEARCH_RE = /\[needs_web_research:current_data_required\]/gi;
-  var ANY_PROPOSED_QUERY_RE = /\[proposed_query:[^\]\n]+\]/gi;
-  var ANY_PROPOSED_FOLLOWUP_QUERY_RE = /\[proposed_followup_query:[^\]\n]+\]/gi;
-  var ANY_PROPOSED_QUERY_CAPTURE = /\[proposed_query:([^\]\n]+)\]/i;
-  var ANY_PROPOSED_FOLLOWUP_QUERY_CAPTURE = /\[proposed_followup_query:([^\]\n]+)\]/i;
+  var WEB_RESEARCH_PLAN_BLOCK_RE = /\[(web_research_(?:plan|research))\]([\s\S]*?)\[\/\1\]/i;
+  var ANY_WEB_RESEARCH_PLAN_BLOCK_RE = /\[web_research_(?:plan|research)\][\s\S]*?\[\/web_research_(?:plan|research)\]/gi;
+  var compact = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
+  function parseWebResearchPlanBlock(block) {
+    let question = "";
+    const actions = [];
+    for (const rawLine of block.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith("#")) continue;
+      const match = line.match(/^(question|search|fetch_url)\s*:\s*(.+)$/i);
+      if (!match) continue;
+      const key = match[1].toLowerCase();
+      const value = compact(match[2]);
+      if (!value) continue;
+      if (key === "question" && !question) question = value;
+      if (key === "search") actions.push({ kind: "search", query: value });
+      if (key === "fetch_url") actions.push({ kind: "fetch_url", url: value });
+    }
+    if (!question || actions.length === 0) return void 0;
+    return { question, actions };
+  }
   function parseWebResearchMarkerContent(content) {
-    let rest = content;
-    const needsWebResearch = NEEDS_WEB_RESEARCH_RE.test(rest);
-    if (needsWebResearch) rest = rest.replace(NEEDS_WEB_RESEARCH_RE, "");
-    let proposedWebResearchQuery;
-    const proposedMatch = rest.match(PROPOSED_QUERY_RE);
-    if (proposedMatch) {
-      proposedWebResearchQuery = proposedMatch[1].trim();
-      rest = rest.slice(proposedMatch[0].length);
-    }
-    let proposedFollowupWebResearchQuery;
-    const followupMatch = rest.match(PROPOSED_FOLLOWUP_QUERY_RE);
-    if (followupMatch) {
-      proposedFollowupWebResearchQuery = followupMatch[1].trim();
-      rest = rest.slice(followupMatch[0].length);
-    }
-    if (!proposedFollowupWebResearchQuery) {
-      const inlineFollowup = rest.match(ANY_PROPOSED_FOLLOWUP_QUERY_CAPTURE);
-      if (inlineFollowup) proposedFollowupWebResearchQuery = inlineFollowup[1].trim();
-    }
-    if (!proposedWebResearchQuery) {
-      const inlineProposed = rest.match(ANY_PROPOSED_QUERY_CAPTURE);
-      if (inlineProposed) proposedWebResearchQuery = inlineProposed[1].trim();
-    }
-    rest = rest.replace(ANY_NEEDS_WEB_RESEARCH_RE, "").replace(ANY_PROPOSED_FOLLOWUP_QUERY_RE, "").replace(ANY_PROPOSED_QUERY_RE, "").replace(/\n{3,}/g, "\n\n");
+    const match = content.match(WEB_RESEARCH_PLAN_BLOCK_RE);
+    const webResearchPlan = match ? parseWebResearchPlanBlock(match[2]) : void 0;
+    const needsWebResearch = !!webResearchPlan;
+    let rest = content.replace(ANY_WEB_RESEARCH_PLAN_BLOCK_RE, "").replace(/\n{3,}/g, "\n\n");
+    rest = rest.replace(/\n{3,}/g, "\n\n");
     return {
       needsWebResearch,
-      proposedWebResearchQuery: proposedWebResearchQuery || void 0,
-      proposedFollowupWebResearchQuery: proposedFollowupWebResearchQuery || void 0,
+      webResearchPlan,
       body: rest.trim()
     };
   }
@@ -23234,9 +23227,8 @@ ${pckCertChain}`;
     const hadToolCallLeak = PSEUDO_TOOL_CALL_RE.test(cleanContent) || /\btool_call\b/i.test(cleanContent);
     const marker = parseWebResearchMarkerContent(cleanContent);
     const needsWebResearch = marker.needsWebResearch;
-    const proposedWebResearchQuery = marker.proposedWebResearchQuery;
-    const proposedFollowupWebResearchQuery = marker.proposedFollowupWebResearchQuery;
-    const finalText = marker.body;
+    const webResearchPlan = marker.webResearchPlan;
+    const finalText = marker.body || (webResearchPlan ? "This needs Web Research to answer with current sources." : "");
     const finishReason = choice.finish_reason;
     let failureType = "none";
     let usable = finalText.length > 0 && !hadThinkingLeak && !hadToolCallLeak;
@@ -23259,8 +23251,7 @@ ${pckCertChain}`;
       finishReason,
       needsWebResearch,
       needsWebResearchReason: needsWebResearch ? "current_data_required" : void 0,
-      proposedWebResearchQuery,
-      proposedFollowupWebResearchQuery,
+      webResearchPlan,
       inputTokens: r?.usage?.prompt_tokens,
       outputTokens: r?.usage?.completion_tokens,
       usable,
