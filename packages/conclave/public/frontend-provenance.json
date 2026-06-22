@@ -1,11 +1,11 @@
 {
   "schema": "conclave.frontend.provenance.v1",
-  "generated_at": "2026-06-21T18:08:52.303Z",
+  "generated_at": "2026-06-22T15:58:51.288Z",
   "purpose": "Hashes for the exact frontend assets served by Conclave. Users and reviewers can compare these hashes against independently obtained source/build artifacts.",
   "git": {
-    "commit": "0909f3e1e090fff92d9b6ec0f026057e7b5103f1",
+    "commit": "845ccff2896fc5a8d8e27ebe37e4cde54ca0d639",
     "branch": "main",
-    "dirty": true
+    "dirty": false
   },
   "build": {
     "commands": [
